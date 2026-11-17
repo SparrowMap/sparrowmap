@@ -164,9 +164,16 @@ def main() -> None:
     tmp = Path(tempfile.mkdtemp())
     q = tmp / "wanted.py"
     q.write_text(REMOTE_WANTED, encoding="utf-8")
-    subprocess.run(["scp", "-i", a.key, "-o", "BatchMode=yes", "-q",
-                    str(q), "%s:/tmp/_road_wanted.py" % a.box], check=True,
-                   creationflags=_NO_WINDOW)
+    # (11-16: a one-off connection drop failed the whole run twice, 11-13 and 11-16: try the copy 3 times)
+    for attempt in range(3):
+        r = subprocess.run(["scp", "-i", a.key, "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "-q",
+                            str(q), "%s:/tmp/_road_wanted.py" % a.box], creationflags=_NO_WINDOW)
+        if r.returncode == 0:
+            break
+        print("scp failed (exit %d), try %d of 3" % (r.returncode, attempt + 1))
+        time.sleep(15)
+    else:
+        raise SystemExit("scp failed 3 times")
     info = json.loads(sh(a.box, a.key,
                          "cd /opt/sparrowmap && .venv/bin/python /tmp/_road_wanted.py"))
     missing = info["missing"]
