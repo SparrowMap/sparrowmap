@@ -71,6 +71,91 @@ REMOTE_PUBLISH = "/opt/sparrowmap/tools/box_publish.py"
 # everywhere else.
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
+# 🎮 PAUSE WHILE HE PLAYS (his call, 2026-11-17). CLIP scoring took ~30% of the
+# GPU while he played BeamNG and lagged his game. While his OWN game runs, the
+# loop scores nothing: it checks every GAME_POLL_S and resumes only after the
+# game has been closed GAME_QUIET_S (a quick restart of the game is not a gap).
+# His game = the MAIN BeamNG.drive.x64.exe process (its CEF children carry
+# --type=...) that is NOT a test copy; test copies run with -userpath E:/ir/...
+# A command line we cannot read counts as his game: pausing wrongly costs a few
+# minutes of crops, lagging him wrongly is what this exists to stop.
+# On by default on purpose: run_box_puller.bat must never get longer (see the
+# bat), so this cannot depend on a new flag.
+GAME_EXE = "beamng.drive.x64.exe"
+GAME_POLL_S = 10.0
+GAME_QUIET_S = 60.0
+
+
+def _is_his_game(cmdline: str | None) -> bool:
+    if not cmdline:
+        return True                       # unreadable: assume it is his game
+    c = cmdline.replace("\\", "/").lower()
+    if "--type=" in c:                    # CEF helper, not the game itself
+        return False
+    import re
+    if re.search(r'-userpath[\s=]+"?e:/ir/', c):
+        return False                      # one of our test copies
+    return True
+
+
+def his_game_running(procs=None) -> bool:
+    """True when his own BeamNG is running. `procs` = [(name, cmdline)] for tests."""
+    if procs is None:
+        try:
+            import psutil
+        except ImportError:
+            return False
+        procs = []
+        for p in psutil.process_iter(["name"]):
+            if (p.info.get("name") or "").lower() != GAME_EXE:
+                continue
+            try:
+                procs.append((GAME_EXE, " ".join(p.cmdline())))
+            except (psutil.NoSuchProcess, psutil.ZombieProcess):
+                continue
+            except psutil.AccessDenied:
+                procs.append((GAME_EXE, None))
+    return any((n or "").lower() == GAME_EXE and _is_his_game(c) for n, c in procs)
+
+
+class _GameGate:
+    """Cached his_game_running(), re-read at most every GAME_POLL_S seconds, so the
+    per-crop check inside a 1200-crop chunk costs nothing."""
+
+    def __init__(self, probe=his_game_running, clock=time.monotonic):
+        self.probe, self.clock = probe, clock
+        self._at, self._val = None, False
+
+    def running(self) -> bool:
+        now = self.clock()
+        if self._at is None or now - self._at >= GAME_POLL_S:
+            self._at, self._val = now, bool(self.probe())
+        return self._val
+
+
+_game = _GameGate()
+
+
+def wait_while_game(gate=None, sleep=time.sleep, clock=time.monotonic) -> float:
+    """Block while his game runs, until it has been closed GAME_QUIET_S.
+    Returns the seconds spent paused (0 when the game was not running)."""
+    gate = gate or _game
+    if not gate.running():
+        return 0.0
+    t0 = last_seen = clock()
+    print(f"PAUSED: BeamNG is running, scoring stops until it has been closed "
+          f"{GAME_QUIET_S:.0f}s ({time.strftime('%H:%M:%S')})", flush=True)
+    while True:
+        sleep(GAME_POLL_S)
+        if gate.running():
+            last_seen = clock()
+        elif clock() - last_seen >= GAME_QUIET_S:
+            break
+    paused = clock() - t0
+    print(f"RESUMED: game closed, paused {paused / 60:.1f} min "
+          f"({time.strftime('%H:%M:%S')})", flush=True)
+    return paused
+
 # The marked-law-enforcement gate. These classes' prompts are all marked-
 # specific (see vehicle_id.CLASSES); the thresholds are measured to sit above
 # every unmarked false positive in the ground-truth set. Deliberately strict:
@@ -345,7 +430,16 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
     undecodable = 0
     # Byte-identical re-arrivals answered from cache instead of from CLIP.
     repeats = 0
+    game_stop = 0
     for i, jm in enumerate(metas):
+        # 🎮 His game started mid-chunk: stop scoring now. The crops not yet
+        # scored are in no list, so no verdict touches them and they stay on the
+        # box for the next pull (same as the --fleet-chunk remainder).
+        if _game.running():
+            game_stop = len(metas) - i
+            print(f"BeamNG started: stopping this chunk, {game_stop} crops left "
+                  f"on the box for after the game", flush=True)
+            break
         if (i == n_contrib and n_contrib and not args.dry_run
                 and (publish or review or discard)):
             early = apply_verdict(args, publish, review, discard, src, is_local)
@@ -659,6 +753,13 @@ def main() -> None:
             print(f"inbox peek failed ({exc}); proceeding to a full run",
                   file=sys.stderr)
 
+    # 🎮 Not even the model load while he plays: CLIP is ~600 MB on his card.
+    if args.once or not args.interval:
+        if _game.running():
+            print("BeamNG is running; skipping this one-shot run", flush=True)
+            return
+    else:
+        wait_while_game()
     print(f"marked-law-enforcement gate: classes {sorted(MARKED_CLASSES)}, "
           f"conf >= {MIN_CONF}, margin >= {MIN_MARGIN}")
     print("loading CLIP...")
@@ -699,6 +800,7 @@ def main() -> None:
         fails = 0
         idle = 0
         while True:
+            wait_while_game()
             try:
                 result = run_once(vid, args)
                 report(result)
