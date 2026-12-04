@@ -203,7 +203,11 @@ def _settle_group(root: int, call: str, who: str, ip: str = "") -> int:
                 # So the bot does not file it under a new lead on its next pass: a person
                 # just said this vehicle IS police, and each of its sightings is theirs to call.
                 meta["bot_released"] = time.time()
-                mp.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+                # By rename: a pen file box_puller wrote is root's, and the hub runs as sparrow,
+                # which may replace it (it owns the directory) but not write into it.
+                tmp = mp.with_name(f".{mp.name}.{secrets.token_hex(4)}.tmp")
+                tmp.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+                tmp.replace(mp)
             except Exception:
                 pass
         n += 1

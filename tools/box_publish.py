@@ -236,6 +236,19 @@ def discard_one(sid: int) -> None:
     _delete(*_review_paths(sid), *_inbox_paths(sid))
 
 
+def _rewrite_meta(rm: Path, meta: dict) -> None:
+    """Replace a pen meta file by rename, never in place.
+
+    The pen cards are written by box_puller's ssh as ROOT (0644), and the bot's call runs as
+    `sparrow`, which owns the directory but not the file: an in-place write is "Permission
+    denied" (12-03, first live pass, 41 of 41 refused). A rename needs only the directory, and
+    leaves a file `sparrow` owns, so the hub (also `sparrow`) can rewrite it later too.
+    """
+    tmp = rm.with_name(f".{rm.name}.{secrets.token_hex(4)}.tmp")     # not *.json: never globbed
+    tmp.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    tmp.replace(rm)
+
+
 def bot_one(item: dict) -> None:
     """The review bot ruled "not police". A PROGRAM's opinion: the card is HIDDEN, not removed.
 
@@ -264,13 +277,13 @@ def bot_one(item: dict) -> None:
             raise LookupError("the lead card is not in the pen")
         meta["bot"] = {"verdict": "same", "root": root, "sim": item.get("sim"),
                        "reason": str(item.get("reason") or "")[:300], "at": time.time()}
-        rm.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+        _rewrite_meta(rm, meta)
         return                      # no audit line: nothing has been decided yet
     if verdict != "not":
         raise ValueError("the bot may only hide or group; it does not publish")
     meta["bot"] = {"verdict": "not", "p": item.get("p"), "rule": item.get("rule"),
                    "reason": str(item.get("reason") or "")[:300], "at": time.time()}
-    rm.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    _rewrite_meta(rm, meta)
     db.audit("review:bot_reject", str(sid), actor="bot", ip="")
 
 
