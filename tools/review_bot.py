@@ -1,0 +1,345 @@
+"""Run the review bot over the pen. SHADOW unless he has switched it on.
+
+    python tools\\review_bot.py --box root@HOST --key KEY              # one shadow pass
+    python tools\\review_bot.py --box ... --key ... --interval 300     # keep going
+    python tools\\review_bot.py report                                 # bot vs people, from the log
+    python tools\\review_bot.py status
+
+WHAT A PASS DOES
+  1. reads the pen (ids + meta) and the newest human verdicts from the box. READ ONLY.
+  2. copies the crops of cards it has not seen (the sub-resolution, plate-less pen crops),
+     reads them with the SAME CLIP + police head box_puller uses, and remembers their vectors.
+  3. files the human verdicts in its memory (that is what the parked-repeat rule matches on).
+  4. rules on each new card (detect/review_bot.judge) and logs it, decided_by="bot".
+  5. LIVE MODE ONLY: sends its "not" rulings to tools/box_publish.py on the box, which hides the
+     card in the pile /rv already has ("Show the rejected ones") with the reason on it. Nothing
+     is deleted, nothing is published; a person can open that pile and overrule it.
+
+THE SWITCH
+  data/review_bot/mode  holds one word. Missing or anything else = shadow.
+      off      every pass exits at once
+      shadow   rule on everything, log it, send NOTHING (the default)
+      parked   send only the parked-vehicle rulings (repeat memory + look-alike groups);
+               the pen model keeps running in shadow. Replayed over 11-27..12-01 these
+               rules hid 34% of the junk and 0 of 634 real police.
+      live     send the pen model's "not" rulings as well
+  `parked` and `live` ALSO need --live on the command line, so neither a stray file nor a
+  stray flag can turn it on alone. To switch off, write "off" (or "shadow") in that file: the
+  next pass obeys. Nothing has to be deleted or restarted.
+
+WHERE IT RUNS
+  This PC, beside box_puller (it needs CLIP and the head). CPU by default: the pen is a few
+  hundred cards a day, and the GPU belongs to the detector. It skips a pass while his game runs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from pathlib import Path
+
+os.environ.setdefault("HF_HUB_OFFLINE", "1")     # CLIP is cached; an expired HF login 401s every load
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from core import DATA                                    # noqa: E402
+from detect import review_bot as rb                      # noqa: E402
+
+MODE_FILE = rb.STATE / "mode"
+SWEEP_DAYS = 14          # a hidden card nobody overruled in this long is cleared
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+HUMAN = {"review:confirm": "cop", "review:confirm_gov": "not",
+         "review:reject": "not", "review:reversed": "not"}
+# Not people. box_review = 13.8M automatic discards; bot = this program.
+NOT_PEOPLE = ("box_review", "bot")
+
+
+def mode() -> str:
+    try:
+        m = MODE_FILE.read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return "shadow"
+    return m if m in ("off", "shadow", "parked", "live") else "shadow"
+
+
+def ssh(args, remote_cmd: str, stdin: bytes = b"", timeout: int = 300) -> bytes:
+    p = subprocess.run(["ssh", "-i", args.key, "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
+                        args.box, remote_cmd], input=stdin, capture_output=True,
+                       timeout=timeout, creationflags=_NO_WINDOW)
+    if p.returncode != 0:
+        raise RuntimeError(f"ssh failed ({p.returncode}): {p.stderr.decode('utf-8', 'replace')[:300]}")
+    return p.stdout
+
+
+def read_box(args, since: float) -> dict:
+    """Pen ids + meta, and human verdicts newer than `since`. Opens the database read-only."""
+    py = f"""
+import sqlite3, json, glob, os
+c = sqlite3.connect("file:{args.remote}/data/sparrow.db?mode=ro", uri=True, timeout=30)
+v = c.execute(\"\"\"SELECT target, action, actor, ts FROM audit WHERE ts > ? AND action IN
+  ('review:confirm','review:confirm_gov','review:reject','review:reversed') ORDER BY ts\"\"\",
+  ({since},)).fetchall()
+pen = {{}}
+for f in glob.glob("{args.remote}/data/review/*.json"):
+    try:
+        m = json.load(open(f)); m.pop("crop_b64", None)
+        pen[os.path.basename(f)[:-5]] = m
+    except Exception:
+        pass
+print(json.dumps({{"v": v, "pen": pen}}))
+"""
+    out = ssh(args, "python3 -", py.encode("utf-8"))
+    return json.loads(out.decode("utf-8").strip().splitlines()[-1])
+
+
+def fetch_crops(args, sids: list, into: Path) -> None:
+    """Copy named pen crops. A read: tar writes to stdout, nothing on the box changes."""
+    for i in range(0, len(sids), 400):
+        names = " ".join(f"{int(s)}.jpg" for s in sids[i:i + 400])
+        raw = ssh(args, f"cd {args.remote}/data/review && tar -cf - --ignore-failed-read {names} 2>/dev/null; true")
+        if raw:
+            with tarfile.open(fileobj=io.BytesIO(raw)) as t:
+                for m in t.getmembers():
+                    if m.isfile() and m.name.endswith(".jpg") and "/" not in m.name.strip("./"):
+                        (into / Path(m.name).name).write_bytes(t.extractfile(m).read())
+
+
+def acts_on(m: str, rule: str) -> bool:
+    """Does mode `m` send a "not" ruling made by `rule`? parked = the repeat rule only."""
+    return m == "live" or (m == "parked" and rule == "repeat")
+
+
+def standing_send(row, meta: dict, m: str) -> bool:
+    """A "not" ruling already in memory (made while the bot only watched, or a send that never
+    landed) for a card still WAITING on the box: should this pass send it?
+
+    Without this, switching shadow -> parked would only ever act on cards that arrive after the
+    switch; the repeats it had already spotted in the pen would sit in front of people for ever.
+    The box is the judge of "already hidden": its meta, not this memory.
+    """
+    return (m in ("parked", "live") and row is not None and row["bot"] == "not"
+            and acts_on(m, row["bot_rule"] or "") and not meta.get("reported")
+            and (meta.get("bot") or {}).get("verdict") != "not")
+
+
+def his_game_running() -> bool:
+    try:
+        from detect.box_puller import his_game_running as g
+        return bool(g())
+    except Exception:
+        return False
+
+
+def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
+    import cv2
+    import numpy as np
+    from detect import head
+    since = float(mem.meta("audit_ts") or (time.time() - 14 * 86400))
+    box = read_box(args, since)
+    # 3 first: people's verdicts, so this pass's repeat rule can use them
+    newest = since
+    for target, action, actor, ts in box["v"]:
+        newest = max(newest, float(ts))
+        if actor in NOT_PEOPLE or not str(target).isdigit():
+            continue
+        mem.set_human(int(target), HUMAN[action], actor or "", float(ts))
+    mem.meta("audit_ts", str(newest))
+    new = [int(s) for s in box["pen"] if mem.get(int(s)) is None]
+    counts = {"pen": len(box["pen"]), "new": len(new), "not": 0, "cop": 0, "unsure": 0, "sent": 0}
+    tmp = Path(tempfile.mkdtemp(prefix="review_bot_"))
+    send = []
+    try:
+        if new:
+            fetch_crops(args, new, tmp)
+        for sid in sorted(new):
+            f = tmp / f"{sid}.jpg"
+            if not f.exists():
+                continue                      # ruled on by a person in between: nothing to do
+            img = cv2.imdecode(np.frombuffer(f.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+            if img is None:
+                continue
+            meta = box["pen"][str(sid)]
+            r = vid.classify(img)
+            emb = r["_embedding"]
+            hc = head.score(emb, r["scores"], r["conf"], r["margin"])
+            if hc is None:
+                hc = (meta.get("head") or {}).get("conf")
+            x = rb.features(emb, r["scores"], r["conf"], r["margin"], hc)
+            mem.add(sid, meta.get("node_name") or "", float(meta.get("ts") or time.time()), emb, hc, x)
+        mem.commit()
+        # Rule on every pen card that has no ruling yet - from memory, so a card remembered by
+        # an earlier pass (or seeded from history) that was never judged is not skipped for ever.
+        for s_ in sorted(box["pen"], key=int):
+            sid = int(s_)
+            row = mem.get(sid)
+            meta = box["pen"][s_]
+            if row is not None and row["bot"] is not None:
+                if standing_send(row, meta, m):
+                    mem.c.execute("UPDATE items SET bot_mode=? WHERE sid=?", (m, sid))
+                    counts["standing"] = counts.get("standing", 0) + 1
+                    send.append({"id": sid, "verdict": "not", "p": row["p"], "rule": row["bot_rule"],
+                                 "reason": row["bot_reason"]})
+                continue
+            if row is None or row["x"] is None:
+                continue
+            emb = np.frombuffer(row["emb"], dtype=np.float16).astype(np.float32)
+            x = np.frombuffer(row["x"], dtype=np.float16).astype(np.float64)
+            d = rb.judge(model, mem, sid, row["node"], row["ts"], emb, x)
+            # A card somebody REPORTED is in the pen for a different question. Never the bot's.
+            if meta.get("reported"):
+                d.update(verdict="unsure", rule="", reason="reported by the public: a person decides")
+            # In `parked` mode the model's own rulings are not sent: they stay shadow, and are
+            # recorded as shadow so `report` can keep scoring them against what people say.
+            acts = d["verdict"] == "not" and acts_on(m, d["rule"])
+            as_mode = m if (acts or d["verdict"] != "not") else "shadow"
+            mem.set_bot(sid, d, as_mode)
+            rb.log_decision(d, as_mode, {"node": row["node"], "ts": row["ts"], "head": row["head"]})
+            counts[d["verdict"]] += 1
+            if acts:
+                send.append({"id": sid, "verdict": "not", "p": d.get("p"), "rule": d.get("rule"),
+                             "reason": d.get("reason")})
+        # Look-alikes among everything still waiting: file the repeats under their lead card.
+        # A card counts as hidden (so it is no group's lead or member) when the box hid it, or when
+        # this mode hides it. In parked mode a MODEL "not" stays shadow: the card is still in front
+        # of a person, so it can lead or join a group like any other. Shadow simulates live.
+        waiting = []
+        for s_ in box["pen"]:
+            row = mem.get(int(s_))
+            meta = box["pen"][s_]
+            if row is None or meta.get("reported") or meta.get("bot_released"):
+                continue
+            if (meta.get("bot") or {}).get("verdict") == "not" or (
+                    row["bot"] == "not" and (m == "shadow" or acts_on(m, row["bot_rule"] or ""))):
+                continue
+            h = meta.get("head") or {}
+            shown = bool(h.get("near_miss")) or h.get("conf") is None or h.get("threshold") is None                 or float(h["conf"]) >= float(h["threshold"])
+            if not shown:
+                continue                  # already in the head-rejected pile: not part of any group
+            waiting.append((int(s_), row["node"], row["ts"],
+                            np.frombuffer(row["emb"], dtype=np.float16).astype(np.float32)))
+        grp = rb.group_pending(waiting, model.sim_repeat, model.expire_h)
+        counts["same"] = 0
+        for sid, (root, sim) in sorted(grp.items()):
+            have = (box["pen"][str(sid)].get("bot") or {})
+            if have.get("verdict") == "same" and int(have.get("root") or 0) == root:
+                continue                  # already filed under that lead
+            d = {"sid": sid, "verdict": "same", "rule": "group", "p": mem.get(sid)["p"],
+                 "repeat": {"sid": root, "sim": sim},
+                 "reason": f"looks {sim:.0%} like #{root}, also waiting from this camera"}
+            if mem.get(sid)["bot"] != "same" or mem.get(sid)["rep_of"] != root:
+                mem.set_bot(sid, d, m)
+                rb.log_decision(d, m, {"node": mem.get(sid)["node"]})
+            counts["same"] += 1
+            send.append({"id": sid, "verdict": "same", "root": root, "sim": sim, "reason": d["reason"]})
+        mem.commit()
+        counts["hide"] = sum(1 for it in send if it["verdict"] == "not")
+        # Once a day, in a sending mode: cards hidden SWEEP_DAYS ago that nobody overruled are
+        # cleared on the box (retracted, decided_by='bot'), so the hidden pile cannot only grow.
+        sweep = (m in ("parked", "live") and args.live
+                 and time.time() - float(mem.meta("sweep_at") or 0) > 86400)
+        if m in ("parked", "live") and args.live and (send or sweep):
+            req = {"bot": send}
+            if sweep:
+                req["bot_sweep_days"] = SWEEP_DAYS
+                mem.meta("sweep_at", str(time.time()))
+                mem.commit()
+            payload = json.dumps(req).encode("utf-8")
+            out = ssh(args, f"cd {args.remote} && sudo -u sparrow .venv/bin/python3 tools/box_publish.py",
+                      payload, timeout=180)
+            res = json.loads(out.decode("utf-8").strip().splitlines()[-1])
+            counts["sent"] = int(res.get("bot", 0))
+            if not res.get("ok"):
+                print(f"box refused some bot rulings: {res.get('errors')}", file=sys.stderr)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return counts
+
+
+def report(mem: rb.Memory) -> None:
+    """Bot rulings against what people then said. Shadow rulings only: nobody saw them."""
+    rows = mem.c.execute("SELECT bot, bot_rule, human, bot_mode FROM items "
+                         "WHERE bot IS NOT NULL AND human IS NOT NULL AND bot_mode='shadow'").fetchall()
+    pend = mem.c.execute("SELECT COUNT(*) FROM items WHERE bot IS NOT NULL AND human IS NULL").fetchone()[0]
+    print(f"{len(rows)} shadow rulings a person has since answered ({pend} still waiting)\n")
+    print(f"{'bot said':22} {'person: police':>15} {'person: not':>12}")
+    # `same (group)` = filed under a lead card; what happens to it follows the lead's answer.
+    for b, rule in sorted({(r["bot"], r["bot_rule"] or "") for r in rows}):
+        sel = [r for r in rows if r["bot"] == b and (r["bot_rule"] or "") == rule]
+        cop = sum(1 for r in sel if r["human"] == "cop")
+        print(f"{(b + (' (' + rule + ')' if rule else '')):22} {cop:15} {len(sel) - cop:12}")
+    wrong = [r for r in rows if r["bot"] == "not" and r["human"] == "cop"]
+    allcop = sum(1 for r in rows if r["human"] == "cop")
+    print(f"\nreal police the bot would have hidden: {len(wrong)} of {allcop}"
+          + (f" ({len(wrong) / allcop:.2%})" if allcop else ""))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", nargs="?", default="run", choices=["run", "report", "status"])
+    ap.add_argument("--box")
+    ap.add_argument("--key")
+    ap.add_argument("--remote", default="/opt/sparrowmap")
+    ap.add_argument("--interval", type=float, default=0, help="seconds between passes; 0 = one pass")
+    ap.add_argument("--device", default="cpu")
+    ap.add_argument("--live", action="store_true",
+                    help="send rulings to the box. Needs data/review_bot/mode = live as well.")
+    args = ap.parse_args()
+
+    if args.cmd == "status":
+        model = rb.Model()
+        print(json.dumps({"mode": mode(), "model_ok": model.ok, "model_why": model.why,
+                          "t_reject": model.t_reject, "t_confirm": model.t_confirm,
+                          "sim_repeat": model.sim_repeat, "expire_h": model.expire_h,
+                          "notes": model.notes, "memory": str(rb.MEMORY)}, indent=1))
+        return
+    mem = rb.Memory()
+    if args.cmd == "report":
+        report(mem)
+        return
+    if not args.box or not args.key:
+        raise SystemExit("--box and --key are required to run")
+    m = mode()
+    if m == "off":
+        print("review bot is OFF (data/review_bot/mode)")
+        return
+    if args.live and m not in ("parked", "live"):
+        raise SystemExit(f"--live given but data/review_bot/mode says {m!r}: staying out. "
+                         "Write 'parked' or 'live' in that file first; both are needed.")
+    from detect.vehicle_id import VehicleIdentifier
+    model = rb.Model()
+    if not model.ok:
+        print(f"no pen model ({model.why}): the repeat rule still runs, the model rule does not")
+    vid = VehicleIdentifier(device=args.device)
+    while True:
+        m = mode()
+        if m == "off":
+            print("switched off; stopping")
+            return
+        if his_game_running():
+            print("his game is running: skipping this pass", flush=True)
+        else:
+            try:
+                # the file says act but the flag is missing: behave exactly as shadow
+                c = one_pass(args, vid, mem, model, m if (m == "shadow" or args.live) else "shadow")
+                print(f"{time.strftime('%H:%M:%S')} [{m}] pen {c['pen']}, new {c['new']}: "
+                      f"not {c['not']}, cop {c['cop']}, unsure {c['unsure']}, grouped {c.get('same', 0)}, "
+                      f"standing {c.get('standing', 0)}, to hide {c.get('hide', 0)}, sent {c['sent']}", flush=True)
+            except Exception as exc:                               # noqa: BLE001
+                print(f"pass failed: {exc}", file=sys.stderr, flush=True)
+                if not args.interval:
+                    raise
+        if not args.interval:
+            return
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    main()

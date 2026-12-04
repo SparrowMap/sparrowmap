@@ -823,6 +823,11 @@
     if(it.reported && it.why){
       fl.textContent = "⚑ " + it.why;
       fl.classList.remove("hidden");
+    } else if(it.bot){
+      /* The review bot hid this card (rejected pile only). Its reason, so a person
+         checking the pile knows what they are overruling. */
+      fl.textContent = "Hidden by the review bot: " + it.bot;
+      fl.classList.remove("hidden");
     } else if(it.near_miss){
       /* Under the classifier's bar, sent here so a person decides instead of
          the bin. Say so, or it reads as a confident candidate. */
@@ -833,6 +838,13 @@
       fl.classList.remove("hidden");
     } else {
       fl.textContent = ""; fl.classList.add("hidden");
+    }
+    if(it.alike){
+      /* The review bot filed look-alikes from the same camera under this card. Say so:
+         a No here rejects them too, a Yes sends them through one by one. */
+      fl.textContent = (fl.textContent ? fl.textContent + " " : "") + "+" + it.alike +
+        (it.alike > 1 ? " look-alikes" : " look-alike") + " from this camera ride on this answer.";
+      fl.classList.remove("hidden");
     }
     showCrop(it);
     preload(cursor + 1);

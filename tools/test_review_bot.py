@@ -1,0 +1,296 @@
+"""The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+
+    python tools/test_review_bot.py
+
+Runs in a scratch data directory (SPARROW_DATA is read at import time). Touches no live data.
+
+What has to hold:
+  * the parked-repeat rule fires on a look-alike of a HUMAN rejection on the same fixed camera,
+    and on nothing else: not another camera, not a dashcam, not after the expiry, not when a
+    confirmed police look-alike is as close, not past the re-ask age, not on the bot's own word
+    with no person at the root;
+  * the pen model only says "not" under its bar, and never says "cop" without a confirm bar;
+  * on the box the bot can only HIDE: the card stays, the row is untouched, the audit line is
+    `review:bot_reject` by `bot` (never `review:reject`, which trains as a human label), a
+    reported card is refused, and the card is back in front of a person through the rejected pile.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+SCRATCH = Path(tempfile.mkdtemp(prefix="sparrow_reviewbot_")).resolve()
+os.environ["SPARROW_DATA"] = str(SCRATCH)
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+
+import numpy as np                         # noqa: E402
+
+import db                                  # noqa: E402
+import review_api                          # noqa: E402
+import box_publish                         # noqa: E402
+from detect import review_bot as rb        # noqa: E402
+
+fails = 0
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    global fails
+    print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail and not ok else ""))
+    fails += 0 if ok else 1
+
+
+rng = np.random.default_rng(7)
+
+
+def unit(v):
+    v = np.asarray(v, dtype=np.float32)
+    return v / np.linalg.norm(v)
+
+
+def near(v, eps):
+    """A vector at a chosen distance from v: eps 0.05 is a re-shot of the same parked car."""
+    return unit(v + eps * unit(rng.normal(size=v.shape)))
+
+
+H = 3600.0
+CAM = "Public traffic camera - test [t:1]"
+
+try:
+    # ---------------------------------------------------------------- repeat rule
+    truck, cruiser, other = (unit(rng.normal(size=512)) for _ in range(3))
+    T0 = 1_800_000_000.0
+
+    def fresh():
+        m = rb.Memory(":memory:")
+        m.add(1, CAM, T0, truck, 0.9)
+        m.set_human(1, "not", "1", T0 + 600)
+        return m
+
+    m = fresh()
+    r = m.repeat(CAM, near(truck, 0.05), T0 + 5 * H)
+    check("fires: look-alike of a human rejection, same camera, 5 h later", bool(r) and r["root"] == 1, str(r))
+    check("  and reports a similarity above the bar", bool(r) and r["sim"] >= rb.SIM_REPEAT, str(r))
+    check("refuses: a different vehicle on that camera", m.repeat(CAM, other, T0 + 5 * H) is None)
+    check("refuses: the same look on ANOTHER camera", m.repeat("Public traffic camera - x [t:2]", near(truck, 0.05), T0 + 5 * H) is None)
+    check("refuses: after the expiry (it moved)", m.repeat(CAM, near(truck, 0.05), T0 + (rb.EXPIRE_H + 1) * H) is None)
+
+    m = rb.Memory(":memory:")
+    m.add(1, "Driving 2026-11-20", T0, truck, 0.9)
+    m.set_human(1, "not", "1", T0)
+    check("refuses: a dashcam / drive session has no 'same place'", m.repeat("Driving 2026-11-20", near(truck, 0.05), T0 + H) is None)
+
+    m = rb.Memory(":memory:")
+    m.add(1, CAM, T0, truck, 0.9)                         # in the pen, nobody has answered
+    check("refuses: nobody has ruled on the earlier card yet", m.repeat(CAM, near(truck, 0.05), T0 + H) is None)
+
+    # a patrol car parked at its station: confirmed, and a rejected card that looks the same
+    m = rb.Memory(":memory:")
+    m.add(1, CAM, T0, cruiser, 0.95); m.set_human(1, "cop", "1", T0 + 60)
+    m.add(2, CAM, T0 + H, near(cruiser, 0.05), 0.95); m.set_human(2, "not", "Q", T0 + H + 60)
+    check("refuses: it looks as much like a CONFIRMED unit", m.repeat(CAM, near(cruiser, 0.03), T0 + 3 * H) is None)
+    m = rb.Memory(":memory:")
+    m.add(1, CAM, T0, cruiser, 0.95); m.set_human(1, "cop", "1", T0 + 60)
+    check("refuses: a look-alike of a confirmed unit is never a repeat", m.repeat(CAM, near(cruiser, 0.03), T0 + 3 * H) is None)
+
+    # the chain: a truck parked for days stays known through the bot's own suppressions...
+    m = fresh()
+    t, sid, ok = T0, 1, True
+    model = rb.Model(SCRATCH / "nope.npz")                 # no model: repeat rule only
+    check("a missing model is not ok, and says why", (not model.ok) and "no model" in model.why)
+    for k in range(2, 6):                                  # one sighting every 40 h, 4 times
+        t += 40 * H
+        e = near(truck, 0.05)
+        m.add(k, CAM, t, e, 0.9)
+        d = rb.judge(model, m, k, CAM, t, e, None)
+        ok = ok and d["verdict"] == "not" and d["rule"] == "repeat" and d["repeat"]["root"] == 1
+        m.set_bot(k, d, "shadow")
+    check("chain: seen every 40 h for a week stays suppressed, rooted in the human call", ok)
+    # ...but not for ever: past the re-ask age a person is asked again
+    t += 40 * H
+    e = near(truck, 0.05)
+    m.add(9, CAM, t, e, 0.9)
+    d = rb.judge(model, m, 9, CAM, t, e, None)
+    check(f"re-ask: {((t - T0) / 86400):.1f} days after the human call it goes back to a person", d["verdict"] == "unsure", str(d))
+    check("every decision says decided_by bot", d["decided_by"] == "bot")
+
+    # the bot's own word, with no person at the root, proves nothing
+    m = rb.Memory(":memory:")
+    m.add(1, CAM, T0, truck, 0.9)
+    m.set_bot(1, {"verdict": "not", "rule": "repeat", "repeat": {"sid": 77}}, "shadow")
+    check("refuses: a bot ruling with no human rejection behind it", m.repeat(CAM, near(truck, 0.05), T0 + H) is None)
+
+    # ---------------------------------------------------------------- pen model
+    w = np.zeros(520); w[0] = 1.0
+    np.savez(SCRATCH / "m.npz", w=w, b=0.0, mean=np.zeros(520), scale=np.ones(520),
+             t_reject=0.2, t_confirm=float("nan"), sim_repeat=0.95, expire_h=72.0, reask_days=7.0)
+    model = rb.Model(SCRATCH / "m.npz")
+    check("model loads; confirm bar absent means None", model.ok and model.t_confirm is None and model.t_reject == 0.2, model.why)
+    x_lo, x_hi = np.zeros(520), np.zeros(520)
+    x_lo[0], x_hi[0] = -5.0, 9.0
+    d = rb.judge(model, None, 5, CAM, T0, truck, x_lo)
+    check("model: under the reject bar -> not", d["verdict"] == "not" and d["rule"] == "model", str(d))
+    d = rb.judge(model, None, 5, CAM, T0, truck, x_hi)
+    check("model: sky-high score and no confirm bar -> still a person's", d["verdict"] == "unsure", str(d))
+    d = rb.judge(model, None, 5, CAM, T0, truck, np.zeros(7))
+    check("model: wrong feature width -> unsure, never a guess", d["verdict"] == "unsure" and d["p"] is None, str(d))
+    x = rb.features(truck, {"police": 0.9}, 0.9, 0.5, 0.88)
+    check("features: 512 + 5 + conf + margin + head = 520", x.shape == (520,) and abs(x[512] - 0.9) < 1e-6 and abs(x[519] - 0.88) < 1e-6)
+
+    # ---------------------------------------------------------------- the box side
+    assert str(db.DB_PATH).startswith(str(SCRATCH)), f"not scratch: {db.DB_PATH}"
+    db.init()
+    box_publish.REVIEW.mkdir(parents=True, exist_ok=True)
+
+    def card(reported=False) -> int:
+        c = db.connect()
+        cur = c.execute("INSERT INTO sightings(node_id, ts, tier, vclass, source) "
+                        "VALUES ('n_test', 1, 'private', 'civilian', 'phone_node')")
+        c.commit()
+        sid = cur.lastrowid
+        meta = {"ts": 1, "node_name": CAM, "sighting_id": sid,
+                "head": {"conf": 0.9, "threshold": 0.97915, "near_miss": True}}
+        if reported:
+            meta["reported"] = True
+        (box_publish.REVIEW / f"{sid}.jpg").write_bytes(b"\xff\xd8jpg")
+        (box_publish.REVIEW / f"{sid}.json").write_text(json.dumps(meta), encoding="utf-8")
+        return sid
+
+    rev = {"label": "t", "nodes": None}
+    a, b, c_rep = card(), card(), card(reported=True)
+    q0 = review_api.queue(rev)
+    check("before: all three cards are in the normal queue", {a, b, c_rep} <= {i["id"] for i in q0["items"]})
+
+    sys.stdin = __import__("io").StringIO(json.dumps({"bot": [
+        {"id": a, "verdict": "not", "p": 0.01, "rule": "model", "reason": "pen model 0.010: looks like a tow truck"},
+        {"id": c_rep, "verdict": "not", "reason": "x"},
+        {"id": 999999, "verdict": "not", "reason": "x"}]}))
+    out = __import__("io").StringIO()
+    real_stdout, sys.stdout = sys.stdout, out
+    try:
+        box_publish.main()
+    finally:
+        sys.stdout = real_stdout
+    res = json.loads(out.getvalue().strip().splitlines()[-1])
+    check("box: one ruling applied, the reported card and the unknown id refused", res.get("bot") == 1 and len(res.get("errors") or []) == 2, str(res))
+
+    q = review_api.queue(rev)
+    ids = {i["id"] for i in q["items"]}
+    check("box: the hidden card left the normal queue", a not in ids and b in ids and c_rep in ids, str(ids))
+    check("box: and is counted as hidden, not swallowed", q["hidden"] >= 1, str(q["hidden"]))
+    qr = review_api.queue(rev, rejected=True)
+    hit = [i for i in qr["items"] if i["id"] == a]
+    check("box: it is in the rejected pile WITH the bot's reason", bool(hit) and "tow truck" in hit[0]["bot"], str(hit))
+    check("box: the crop is still there", (box_publish.REVIEW / f"{a}.jpg").exists())
+    row = db.connect().execute("SELECT reviewed, decided_by, tier FROM sightings WHERE id=?", (a,)).fetchone()
+    check("box: the sighting row is untouched", row[0] is None and row[1] is None, str(tuple(row)))
+    au = [tuple(x) for x in db.connect().execute("SELECT action, actor FROM audit WHERE target=?", (str(a),)).fetchall()]
+    check("box: audited as review:bot_reject by bot", au == [("review:bot_reject", "bot")], str(au))
+    check("box: and NOT as review:reject (that one trains as a human label)", ("review:reject", "bot") not in au)
+
+    # a person overrules the bot from the rejected pile: the ordinary verdict path
+    v = review_api.verdict({"label": "1", "nodes": None, "id": "t"}, a, "not")
+    check("a person can still rule on a hidden card", v.get("ok") is True, str(v))
+    check("  and then it is gone from the pile", a not in {i["id"] for i in review_api.queue(rev, rejected=True)["items"]})
+
+    try:
+        box_publish.bot_one({"id": b, "verdict": "cop"})
+        check("box: the bot cannot publish", False)
+    except ValueError:
+        check("box: the bot cannot publish", True)
+
+    # ---------------------------------------------------------------- look-alike groups
+    e1 = near(truck, 0.05); e2 = near(truck, 0.05)
+    g = rb.group_pending([(11, CAM, T0, truck), (12, CAM, T0 + H, e1), (13, CAM, T0 + 2 * H, e2),
+                          (14, CAM, T0 + 2 * H, other), (15, "Public traffic camera - x [t:2]", T0 + H, e1),
+                          (16, "Driving 2026-11-20", T0 + H, e1),
+                          (17, CAM, T0 + (rb.EXPIRE_H + 3) * H, near(truck, 0.05))])
+    check("group: two repeats file under the FIRST card", g.get(12, (0,))[0] == 11 and g.get(13, (0,))[0] == 11, str(g))
+    check("group: a different vehicle, another camera, a dashcam and a late one stay alone",
+          not ({11, 14, 15, 16, 17} & set(g)), str(g))
+
+    lead, m1, m2, solo = card(), card(), card(), card()
+    box_publish.bot_one({"id": m1, "verdict": "same", "root": lead, "sim": 0.97, "reason": "looks 97% like the lead"})
+    box_publish.bot_one({"id": m2, "verdict": "same", "root": lead, "sim": 0.96, "reason": "looks 96% like the lead"})
+    q = review_api.queue(rev)
+    ids = {i["id"]: i for i in q["items"]}
+    check("box group: members leave the queue, the lead stays and says +2", m1 not in ids and m2 not in ids and ids[lead]["alike"] == 2, str({k: v["alike"] for k, v in ids.items()}))
+    check("box group: filing a card writes no audit line (nothing decided yet)",
+          not db.connect().execute("SELECT 1 FROM audit WHERE target=?", (str(m1),)).fetchall())
+    try:
+        box_publish.bot_one({"id": solo, "verdict": "same", "root": 424242})
+        check("box group: refuses a lead that is not in the pen", False)
+    except LookupError:
+        check("box group: refuses a lead that is not in the pen", True)
+
+    v = review_api.verdict({"label": "1", "nodes": None, "id": "t"}, lead, "not")
+    check("box group: No on the lead reports the 2 it swept", v.get("ok") and v.get("alike") == 2, str(v))
+    gone = not (box_publish.REVIEW / f"{m1}.json").exists() and not (box_publish.REVIEW / f"{m2}.json").exists()
+    check("box group: the repeats are gone from the pen", gone)
+    r1 = db.connect().execute("SELECT reviewed, decided_by FROM sightings WHERE id=?", (m1,)).fetchone()
+    check("box group: a swept repeat is retracted with decided_by bot", tuple(r1) == ("retracted", "bot"), str(tuple(r1)))
+    rl = db.connect().execute("SELECT reviewed, decided_by FROM sightings WHERE id=?", (lead,)).fetchone()
+    check("box group: the lead itself is NOT marked bot", rl[0] == "retracted" and rl[1] != "bot", str(tuple(rl)))
+    au1 = [tuple(x) for x in db.connect().execute("SELECT action, actor FROM audit WHERE target=?", (str(m1),)).fetchall()]
+    aul = [tuple(x) for x in db.connect().execute("SELECT action, actor FROM audit WHERE target=?", (str(lead),)).fetchall()]
+    check("box group: repeat audited as the bot's, lead as the person's",
+          au1 == [("review:bot_reject", "bot")] and aul == [("review:reject", "1")], f"{au1} {aul}")
+
+    # a lead that vanishes without an answer must not strand its members out of sight
+    lead2, m3 = card(), card()
+    box_publish.bot_one({"id": m3, "verdict": "same", "root": lead2, "reason": "x"})
+    check("box group: member hidden while its lead is shown", m3 not in {i["id"] for i in review_api.queue(rev)["items"]})
+    (box_publish.REVIEW / f"{lead2}.json").unlink(); (box_publish.REVIEW / f"{lead2}.jpg").unlink()
+    check("box group: fails OPEN - lead gone, the member is an ordinary card again", m3 in {i["id"] for i in review_api.queue(rev)["items"]})
+    # a reported member is a person's
+    lead3, m4 = card(), card()
+    box_publish.bot_one({"id": m4, "verdict": "same", "root": lead3, "reason": "x"})
+    mp = box_publish.REVIEW / f"{m4}.json"; mm = json.loads(mp.read_text()); mm["reported"] = True; mp.write_text(json.dumps(mm))
+    check("box group: a reported member is shown on its own", m4 in {i["id"] for i in review_api.queue(rev)["items"]})
+
+    # ---------------------------------------------------------------- the 14-day sweep
+    old, fresh_, lead4, mem4 = card(), card(), card(), card()
+    box_publish.bot_one({"id": old, "verdict": "not", "reason": "x"})
+    box_publish.bot_one({"id": fresh_, "verdict": "not", "reason": "x"})
+    box_publish.bot_one({"id": mem4, "verdict": "same", "root": lead4, "reason": "x"})
+    for sid_, age in ((old, 15), (mem4, 30)):
+        mp = box_publish.REVIEW / f"{sid_}.json"; mm = json.loads(mp.read_text()); mm["bot"]["at"] -= age * 86400; mp.write_text(json.dumps(mm))
+    n = box_publish.bot_sweep(14)
+    check("sweep: clears the card hidden 15 days ago, and only that one", n == 1 and not (box_publish.REVIEW / f"{old}.json").exists(), str(n))
+    check("sweep: a card hidden today stays", (box_publish.REVIEW / f"{fresh_}.json").exists())
+    check("sweep: a grouped look-alike is never swept", (box_publish.REVIEW / f"{mem4}.json").exists())
+    ro = db.connect().execute("SELECT reviewed, decided_by FROM sightings WHERE id=?", (old,)).fetchone()
+    check("sweep: retracted with decided_by bot", tuple(ro) == ("retracted", "bot"), str(tuple(ro)))
+    auo = [tuple(x) for x in db.connect().execute("SELECT action, actor FROM audit WHERE target=?", (str(old),)).fetchall()]
+    check("sweep: audited review:bot_reject_final by bot, never review:reject",
+          ("review:bot_reject_final", "bot") in auo and not any(a_ == "review:reject" for a_, _ in auo), str(auo))
+    check("sweep: refuses a window under a day", box_publish.bot_sweep(0.01) == 0 and (box_publish.REVIEW / f"{fresh_}.json").exists())
+
+    # ---------------------------------------------------------------- the switch, runner side
+    import review_bot as runner            # tools/review_bot.py
+    def row(bot, rule):
+        return {"bot": bot, "bot_rule": rule}
+    check("switch: parked sends the repeat rule only", runner.acts_on("parked", "repeat") and not runner.acts_on("parked", "model"))
+    check("switch: live sends both rules", runner.acts_on("live", "repeat") and runner.acts_on("live", "model"))
+    check("switch: shadow sends nothing standing", not runner.standing_send(row("not", "repeat"), {}, "shadow"))
+    check("switch: parked sends a standing repeat ruling the box has not hidden",
+          runner.standing_send(row("not", "repeat"), {}, "parked"))
+    check("switch: parked keeps a standing MODEL ruling in shadow", not runner.standing_send(row("not", "model"), {}, "parked"))
+    check("switch: live sends a standing model ruling", runner.standing_send(row("not", "model"), {}, "live"))
+    check("switch: never re-sends a card the box already hid",
+          not runner.standing_send(row("not", "repeat"), {"bot": {"verdict": "not"}}, "parked"))
+    check("switch: never sends a reported card", not runner.standing_send(row("not", "repeat"), {"reported": True}, "live"))
+    check("switch: a standing unsure/same is not a hide",
+          not runner.standing_send(row("unsure", ""), {}, "live") and not runner.standing_send(row("same", "group"), {}, "live"))
+finally:
+    shutil.rmtree(SCRATCH, ignore_errors=True)
+
+print("\nALL PASS" if not fails else f"\n{fails} FAILED")
+sys.exit(1 if fails else 0)

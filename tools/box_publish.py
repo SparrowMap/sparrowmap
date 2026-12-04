@@ -236,6 +236,79 @@ def discard_one(sid: int) -> None:
     _delete(*_review_paths(sid), *_inbox_paths(sid))
 
 
+def bot_one(item: dict) -> None:
+    """The review bot ruled "not police". A PROGRAM's opinion: the card is HIDDEN, not removed.
+
+    Nothing is deleted, nothing is published and the sighting row is not touched. The pen meta
+    gets a `bot` block; review_api.queue() then files the card in the pile /rv already has for
+    crops the head threw out ("Show the rejected ones"), with the bot's reason on it, where a
+    person can still open it and say Cop. So the worst a wrong ruling can do is cost a look.
+
+    The audit line is `review:bot_reject` by actor `bot` - a new action on purpose. The label
+    syncs read `review:reject` as a HUMAN "civilian" training label (that is how 13.8M automatic
+    discards once came back as ground truth), so the bot must never write that one.
+    """
+    sid = int(item["id"])
+    _rj, rm = _review_paths(sid)
+    if not rm.exists():
+        raise LookupError("not in the pen (a person already ruled on it)")
+    meta = json.loads(rm.read_text(encoding="utf-8"))
+    if meta.get("reported"):
+        raise ValueError("a reported card is a person's to answer")
+    verdict = item.get("verdict") or "not"
+    if verdict == "same":
+        # A look-alike of another pen card on the same camera. Not a rejection: the card is
+        # filed under its lead and a person's answer to the lead settles it (review_api).
+        root = int(item["root"])
+        if root == sid or not _review_paths(root)[1].exists():
+            raise LookupError("the lead card is not in the pen")
+        meta["bot"] = {"verdict": "same", "root": root, "sim": item.get("sim"),
+                       "reason": str(item.get("reason") or "")[:300], "at": time.time()}
+        rm.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+        return                      # no audit line: nothing has been decided yet
+    if verdict != "not":
+        raise ValueError("the bot may only hide or group; it does not publish")
+    meta["bot"] = {"verdict": "not", "p": item.get("p"), "rule": item.get("rule"),
+                   "reason": str(item.get("reason") or "")[:300], "at": time.time()}
+    rm.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    db.audit("review:bot_reject", str(sid), actor="bot", ip="")
+
+
+def bot_sweep(days: float) -> int:
+    """Cards the bot hid `days` ago that nobody has overruled: the ruling stands, clear them.
+
+    Without this the hidden pile only grows. The row is retracted with decided_by='bot' and
+    audited `review:bot_reject_final` by `bot` - so it is never counted as a person's review and
+    never read as a human training label. Look-alike members ("same") are NOT swept: they wait
+    for their lead card, and fail open if it disappears.
+    """
+    if not REVIEW.exists() or days < 1:
+        return 0                    # a sweep of under a day is a typo, not a policy
+    cut = time.time() - float(days) * 86400.0
+    n = 0
+    for mp in list(REVIEW.glob("*.json")):
+        try:
+            sid = int(mp.stem)
+            meta = json.loads(mp.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        b = meta.get("bot") or {}
+        if b.get("verdict") != "not" or meta.get("reported") or float(b.get("at") or time.time()) > cut:
+            continue
+        try:
+            db.review_sighting(sid, "retracted")
+            c = db.connect()
+            c.execute("UPDATE sightings SET decided_by='bot' WHERE id=?", (sid,))
+            c.commit()
+        except Exception as exc:                                  # noqa: BLE001
+            print(f"warning: could not record the bot sweep for {sid}: {exc}", file=sys.stderr)
+            continue
+        db.audit("review:bot_reject_final", str(sid), actor="bot", ip="")
+        _delete(*_review_paths(sid), *_inbox_paths(sid))
+        n += 1
+    return n
+
+
 def main() -> None:
     raw = sys.stdin.read()
     try:
@@ -244,7 +317,7 @@ def main() -> None:
         print(json.dumps({"ok": False, "error": f"bad json: {exc}"}))
         sys.exit(1)
 
-    counts = {"reviewed": 0, "published": 0, "discarded": 0, "rejected": 0}
+    counts = {"reviewed": 0, "published": 0, "discarded": 0, "rejected": 0, "bot": 0}
     errors = []
 
     def run(items, fn, key, id_of):
@@ -259,6 +332,12 @@ def main() -> None:
     run(req.get("publish", []), publish_one, "published", lambda it: it.get("id"))
     run(req.get("discard", []), lambda sid: discard_one(int(sid)), "discarded", lambda x: x)
     run(req.get("reject", []),  lambda sid: reject_one(int(sid)), "rejected",  lambda x: x)
+    run(req.get("bot", []),     bot_one,     "bot",       lambda it: it.get("id"))
+    if req.get("bot_sweep_days"):
+        try:
+            counts["swept"] = bot_sweep(float(req["bot_sweep_days"]))
+        except Exception as exc:                                  # noqa: BLE001
+            errors.append({"id": "bot_sweep", "error": str(exc)})
 
     print(json.dumps({"ok": not errors, **counts, "errors": errors}))
 

@@ -118,6 +118,98 @@ def head_rejected(meta: dict) -> bool:
         return False
 
 
+def bot_rejected(meta: dict) -> bool:
+    """Did the review bot hide this card? (tools/review_bot.py, live mode only.)
+
+    Same pile as head_rejected, same safety: the card stays in the pen with its crop, and a
+    person who opens "Show the rejected ones" sees the bot's reason and can overrule it. A card
+    the public REPORTED is never hidden - that question was put to a person.
+    """
+    b = meta.get("bot") or {}
+    return b.get("verdict") == "not" and not meta.get("reported")
+
+
+def _group_root(sid: int, meta: dict, metas: dict) -> Optional[int]:
+    """The card this one is a look-alike of, if the review bot grouped it and the lead card is
+    still in front of a person. Otherwise None, and the card is shown on its own.
+
+    Grouping (tools/review_bot.py, live mode): a fixed camera that shows a near-identical vehicle
+    again and again is looking at something PARKED, and asking a person about each frame of it
+    is the "same parked work truck" he complained about. The bot marks the repeats `same` and
+    names the first one as the lead; the queue shows the lead with a count, and the answer given
+    to the lead settles the group (see _settle_group).
+
+    Fails OPEN, towards a person seeing the card: the lead has gone, the lead is itself hidden,
+    the card was reported by the public - any of those and the card is an ordinary card again.
+    """
+    b = meta.get("bot") or {}
+    if b.get("verdict") != "same" or meta.get("reported"):
+        return None
+    try:
+        root = int(b.get("root"))
+    except (TypeError, ValueError):
+        return None
+    lead = metas.get(root)
+    if lead is None or root == sid:
+        return None
+    if head_rejected(lead) or bot_rejected(lead) or (lead.get("bot") or {}).get("verdict") == "same":
+        return None
+    return root
+
+
+def _group_members(root: int) -> list[int]:
+    out = []
+    if not mirror.REVIEW.exists():
+        return out
+    for jp in mirror.REVIEW.glob("*.json"):
+        try:
+            sid = int(jp.stem)
+        except ValueError:
+            continue
+        b = (_pen_meta(sid).get("bot") or {})
+        if b.get("verdict") == "same" and str(b.get("root")) == str(root) and sid != root:
+            out.append(sid)
+    return out
+
+
+def _settle_group(root: int, call: str, who: str, ip: str = "") -> int:
+    """A person answered the lead card of a look-alike group; deal with the rest of it.
+
+    "not": the repeats are the same parked vehicle, so they go the way the lead went. Each is
+    recorded as the BOT's act (`review:bot_reject` by `bot`, decided_by='bot'), never as the
+    reviewer's: the person looked at one card, and the audit must not say they looked at twelve.
+
+    Anything else (cop, gov): the repeats are released back into the ordinary queue, one by
+    one. Publishing is a person's click per sighting, and a look-alike of a confirmed patrol
+    car is still its own sighting.
+    """
+    n = 0
+    for sid in _group_members(root):
+        if call == "not":
+            _delete_pen(sid)
+            try:
+                db.review_sighting(sid, "retracted")
+                c = db.connect()
+                c.execute("UPDATE sightings SET decided_by='bot' WHERE id=?", (sid,))
+                c.commit()
+            except Exception:
+                pass
+            db.audit("review:bot_reject", str(sid), actor="bot", ip="")
+        else:
+            mp = mirror.REVIEW / f"{sid}.json"
+            try:
+                meta = json.loads(mp.read_text(encoding="utf-8"))
+                meta.pop("bot", None)
+                # So the bot does not file it under a new lead on its next pass: a person
+                # just said this vehicle IS police, and each of its sightings is theirs to call.
+                meta["bot_released"] = time.time()
+                mp.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+            except Exception:
+                pass
+        n += 1
+    return n
+
+
 def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
           rejected: bool = False) -> dict:
     """Pending pool items this reviewer may see, newest first.
@@ -141,12 +233,19 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
         return {"items": [], "count": 0, "hidden": 0}
     items = []
     hidden = 0
+    metas = {}
     for jp in mirror.REVIEW.glob("*.json"):
         try:
-            sid = int(jp.stem)
+            metas[int(jp.stem)] = _pen_meta(int(jp.stem))
         except ValueError:
             continue
-        meta = _pen_meta(sid)
+    alike: dict = {}
+    for sid, meta in metas.items():
+        # A look-alike the review bot grouped under a lead card: counted on the lead, not shown.
+        root = _group_root(sid, meta, metas)
+        if root is not None:
+            alike[root] = alike.get(root, 0) + 1
+            continue
         row = db.sighting(sid) if hasattr(db, "sighting") else None
         node_id = meta.get("node_id") or (row or {}).get("node_id") or ""
         node_name = meta.get("node_name")
@@ -170,7 +269,8 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
         mine_only = reviewer.get("own_nodes") or allowed
         if scope == "mine" and mine_only is not None and node_id not in mine_only:
             continue
-        was_rejected = head_rejected(meta)
+        by_bot = bot_rejected(meta)
+        was_rejected = head_rejected(meta) or by_bot
         if was_rejected:
             hidden += 1
         if was_rejected != bool(rejected):
@@ -196,7 +296,12 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
             "reported": bool(meta.get("reported")),
             "report_reason": meta.get("report_reason") or "",
             "why": meta.get("why") or "",
+            # The review bot's ruling and its reason, so the rejected pile says WHY.
+            "bot": ((meta.get("bot") or {}).get("reason") or "bot") if by_bot else "",
         })
+    for it in items:
+        # How many look-alikes ride on this card's answer. Shown, so the reviewer knows.
+        it["alike"] = alike.get(it["id"], 0)
     if rejected:
         # 🚨 NEWEST-FIRST IS THE WRONG ORDER FOR AN AUDIT.
         # 89% of this pile scores below 0.01 - the head was not hesitating, it
@@ -906,6 +1011,7 @@ def verdict(reviewer: dict, sid: int, call: str, ip: str = "",
             db.record_call(sid, str(reviewer.get("id") or ""), who)      # so a reversal can reach them
         except Exception:
             pass
+        _settle_group(sid, "cop", who, ip)
         return {"ok": True, "id": sid, "verdict": "cop"}
     if call == "gov":
         # 🚨 NO LONGER A PUBLISH. public_tiers is police-only (see core.py), and
@@ -922,6 +1028,7 @@ def verdict(reviewer: dict, sid: int, call: str, ip: str = "",
         _delete_pen(sid)
         db.review_sighting(sid, "confirmed_gov")
         db.audit("review:confirm_gov", str(sid), actor=who, ip=ip)
+        _settle_group(sid, "gov", who, ip)
         return {"ok": True, "id": sid, "verdict": "gov",
                 "note": "recorded as government but not published - the map "
                         "shows police vehicles only"}
@@ -940,7 +1047,8 @@ def verdict(reviewer: dict, sid: int, call: str, ip: str = "",
         except Exception:
             pass
         db.audit("review:reject", str(sid), actor=who, ip=ip)
-        return {"ok": True, "id": sid, "verdict": "not"}
+        return {"ok": True, "id": sid, "verdict": "not",
+                "alike": _settle_group(sid, "not", who, ip)}
     if call == "skip":
         db.audit("review:skip", str(sid), actor=who, ip=ip)
         return {"ok": True, "id": sid, "verdict": "skip"}
