@@ -1623,25 +1623,41 @@ class Handler(BaseHTTPRequestHandler):
         # control returns to this loop regularly. (Found by
         # tools/test_slowloris.py, which failed identically before and after the
         # first version of this fix - a test earning its place.)
-        deadline = time.time() + 10.0
+        #
+        # 🚨 2026-12-03: NEVER RETRY A READ AFTER A SOCKET TIMEOUT. The first
+        # version set a 1 s timeout and `continue`d on timeout. CPython's
+        # SocketIO marks itself after one timeout and every later read raises
+        # OSError("cannot read from timed out object") instantly, so a body
+        # with a >1 s pause (ordinary for ingest arriving through Cloudflare)
+        # became a GIL-holding busy spin until the deadline, and was then
+        # thrown away. Measured: 8.9 s of CPU per paused POST, 62% of all hub
+        # CPU on the box, the whole process stalling behind it (the map's
+        # "reconnecting"). Now each pass makes ONE recv (read1) whose timeout
+        # is the time LEFT, so a timeout can only mean the deadline passed.
+        # tools/test_body_gap.py fails on the old loop.
+        deadline = time.monotonic() + 10.0
         prev_timeout = None
         try:
             prev_timeout = self.connection.gettimeout()
-            self.connection.settimeout(1.0)
         except Exception:
             pass
         chunks, got = [], 0
         try:
             while got < n:
-                if time.time() > deadline:
+                left = deadline - time.monotonic()
+                if left <= 0:
                     # The bytes cannot be left in the socket for the next
                     # request on this connection.
                     self.close_connection = True
                     return {}
                 try:
-                    part = self.rfile.read(min(65536, n - got))
+                    self.connection.settimeout(left)
+                    part = self.rfile.read1(min(65536, n - got))
                 except (TimeoutError, socket.timeout, OSError):
-                    continue          # nothing yet; the deadline decides
+                    # Out of time (or the socket failed). A timed-out socket
+                    # file cannot be read again, so stop - do not loop.
+                    self.close_connection = True
+                    return {}
                 if not part:
                     self.close_connection = True
                     return {}
