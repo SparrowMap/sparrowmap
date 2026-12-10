@@ -1,3 +1,4 @@
+# upstream original: rebuild a JPEG sent over serial by the ESP32-CAM (reference copy, not used live)
 import serial
 import struct
 import zlib

@@ -159,3 +159,6 @@ scratch/
 rf/oui.txt
 tools/.claude_mesh_rat.json
 tools/.claude_mesh_rat.json.lock
+
+# old .bak copies moved by workshop/tools/bak_cleanup.py (may hold private data)
+_bak/
