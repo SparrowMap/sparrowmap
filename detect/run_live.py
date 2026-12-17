@@ -130,7 +130,9 @@ def main() -> None:
                     help="send sightings to the hub so they appear on the map")
     ap.add_argument("--hub", default="http://localhost:8150")
     ap.add_argument("--node", default="", help="node id from /api/enroll")
-    ap.add_argument("--token", default="")
+    # 12-17: the token can come from the SPARROW_TOKEN environment variable instead of the command line: a command line is
+    # readable by any program that lists processes (one did, 12-17), an environment variable is not shown there.
+    ap.add_argument("--token", default=__import__("os").environ.get("SPARROW_TOKEN", ""))
     ap.add_argument("--visual", action="store_true",
                     help="run the CLIP vehicle identifier (police / gov / fleet)")
     ap.add_argument("--overlay", default="http://localhost:8160",
