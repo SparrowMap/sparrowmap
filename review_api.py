@@ -302,6 +302,10 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
             "why": meta.get("why") or "",
             # The review bot's ruling and its reason, so the rejected pile says WHY.
             "bot": ((meta.get("bot") or {}).get("reason") or "bot") if by_bot else "",
+            # People standing in the crop (sparrow_content/daily/officers.py --pen --mark): officers on foot at a
+            # stop or a scene = the news-station shot Matthew asked for 12-20. Shown and put first.
+            "on_foot": meta.get("on_foot") or 0,
+            "persons": meta.get("persons") or 0,
         })
     for it in items:
         # How many look-alikes ride on this card's answer. Shown, so the reviewer knows.
@@ -323,7 +327,9 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
         # does not.
         items.sort(key=lambda x: x.get("score") or 0.0, reverse=True)
     else:
-        items.sort(key=lambda x: x.get("ts") or 0, reverse=True)
+        # Newest first, except cards with people standing in them go on top (Matthew 12-20: "i just approved some
+        # sightings with cops standing outside their cars, i want more like that").
+        items.sort(key=lambda x: (x.get("on_foot") or 0, x.get("ts") or 0), reverse=True)
     # `hidden` is reported rather than swallowed. A filter that silently shrinks
     # a queue is indistinguishable from a queue that is genuinely empty, and
     # this one is capable of hiding hundreds of items at once.

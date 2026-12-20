@@ -839,6 +839,12 @@
     } else {
       fl.textContent = ""; fl.classList.add("hidden");
     }
+    if(it.persons){
+      /* People standing in the picture (officers.py --pen): maybe officers on foot, the news shot. Put first. */
+      fl.textContent = (fl.textContent ? fl.textContent + " " : "") + "👮 " + it.persons +
+        (it.persons > 1 ? " people" : " person") + " standing in this picture: officers on foot?";
+      fl.classList.remove("hidden");
+    }
     if(it.alike){
       /* The review bot filed look-alikes from the same camera under this card. Say so:
          a No here rejects them too, a Yes sends them through one by one. */

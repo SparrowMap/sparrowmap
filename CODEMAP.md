@@ -122,8 +122,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   model_path 69, _sha256 108, resolve_source 161, open_stream 178, redact 226, letterbox 241, iou 252, decode 262, crop_of 290, _looks_like_plate 364, class Plates 373, __init__ 377, read 387, legible_crop 435, hold_full 467, beat_loop 475, _nmea_deg 532, _gps_nmea 540, _gps_gpsd 573, start_gps 603, gps_fix 615, enroll 627, post 651, main 669
 - **review_bot.py** (363 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
   features 72, _sigmoid 81, class Model 85, __init__ 88, looks_like 153, class Memory 166, __init__ 173, add 189, set_human 198, set_bot 204, commit 210, get 213, meta 216, repeat 224, _root 269, _is_mobile 281, group_pending 287, judge 323, log_decision 355
-- **run_live.py** (997 lines): The camera node. Watches a live stream until stopped.
-  ensure_signing_key 71, main 115, _sigint 203, _hold_fullres 482, _send_fullres 516, frame_usable 571, claim_single_instance 591, overlay_publish 653, overlay_loop 669, heartbeat_loop 695, evaluate 773, push_confirm 828, handle_pass 846, post_one 885
+- **run_live.py** (999 lines): The camera node. Watches a live stream until stopped.
+  ensure_signing_key 71, main 115, _sigint 205, _hold_fullres 484, _send_fullres 518, frame_usable 573, claim_single_instance 593, overlay_publish 655, overlay_loop 671, heartbeat_loop 697, evaluate 775, push_confirm 830, handle_pass 848, post_one 887
 - **run_stills.py** (82 lines): Test plate localisation + OCR on real still photographs.
   main 27
 - **run_video.py** (175 lines): Run the real pipeline over a video file and report honestly.
