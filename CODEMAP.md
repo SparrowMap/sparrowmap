@@ -164,8 +164,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6275 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 75, _surveillance_cameras 89, _cameras_confirmed 114, _haversine_m 122, _radar_dots 163, _live_points 240, _tile_prune 277, class Feed 545, __init__ 548, subscribe 552, publish 563, _alias_map 824, _resolve_hash 837, _download_url 899, _app_version 931, _cam_display_name 981, _public_rows 1018, class Handler 1041, log_message 1050, _drain_body 1107, _too_busy 1149, _send 1271, _app_exe 1408, _tile 1438, _err 1539, _newscam 1552, _body 1620, client_ip 1737, _gated 1772, _micro_ttl 1941, _route_label 1949, do_POST 2045, _do_POST_inner 3634, _beta_block 5514, _ov_reviewer 5545, _token_ok 5562, _sse 6081, _checkpointer 6139, _simulator 6166, main 6198
+- **hub.py** (6282 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 75, _surveillance_cameras 89, _cameras_confirmed 114, _haversine_m 122, _radar_dots 163, _live_points 240, _tile_prune 277, class Feed 545, __init__ 548, subscribe 552, publish 563, _alias_map 824, _resolve_hash 837, _download_url 899, _app_version 931, _cam_display_name 981, _public_rows 1018, class Handler 1041, log_message 1050, _drain_body 1107, _too_busy 1149, _send 1271, _app_exe 1415, _tile 1445, _err 1546, _newscam 1559, _body 1627, client_ip 1744, _gated 1779, _micro_ttl 1948, _route_label 1956, do_POST 2052, _do_POST_inner 3641, _beta_block 5521, _ov_reviewer 5552, _token_ok 5569, _sse 6088, _checkpointer 6146, _simulator 6173, main 6205
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
