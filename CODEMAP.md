@@ -27,7 +27,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (324 code files; 0 without a purpose line)
+## Files (326 code files; 0 without a purpose line)
 
 
 ### ./
@@ -164,8 +164,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6238 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 75, _surveillance_cameras 89, _cameras_confirmed 114, _haversine_m 122, _radar_dots 163, _live_add 226, _tile_prune 277, class Feed 545, __init__ 548, subscribe 552, publish 563, rate_ok 756, _resolve_hash 837, _app_release 866, _app_version 931, _cam_display_name 981, _slim_node 997, class Handler 1041, log_message 1050, handle_one_request 1093, _too_busy 1149, _send 1271, do_HEAD 1386, _tile 1438, _json 1532, _file 1551, _body 1588, client_ip 1705, _micro_key_for 1846, _micro_ttl 1909, do_GET 1933, do_POST 2013, _do_POST_inner 3597, _beta_block 5477, _ov_reviewer 5508, _ingest 5534, _sse 6044, _checkpointer 6102, _simulator 6129, main 6161
+- **hub.py** (6275 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 75, _surveillance_cameras 89, _cameras_confirmed 114, _haversine_m 122, _radar_dots 163, _live_points 240, _tile_prune 277, class Feed 545, __init__ 548, subscribe 552, publish 563, _alias_map 824, _resolve_hash 837, _download_url 899, _app_version 931, _cam_display_name 981, _public_rows 1018, class Handler 1041, log_message 1050, _drain_body 1107, _too_busy 1149, _send 1271, _app_exe 1408, _tile 1438, _err 1539, _newscam 1552, _body 1620, client_ip 1737, _gated 1772, _micro_ttl 1941, _route_label 1949, do_POST 2045, _do_POST_inner 3634, _beta_block 5514, _ov_reviewer 5545, _token_ok 5562, _sse 6081, _checkpointer 6139, _simulator 6166, main 6198
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
@@ -263,6 +263,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **login.html** (38 lines): page: SparrowMap - operator sign in
   SparrowMap - operator sign in 4
 - **login.js** (40 lines): Operator sign-in. POSTs the token to /api/operator/login as application/json
+- **news.html** (128 lines): SparrowMap News live view (/news): recent PUBLIC sightings + live PUBLIC traffic cameras, cycling, in the same news look as the SparrowMap News videos (sparrow_
+  SparrowMap News - live view 5, fit 55, clock 60, ago 62, loadSightings 65, ticker 72, roll 81, show 86, sightingSlide 101, camSlide 110, next 116
 - **offline.js** (114 lines): You are offline" - said once, plainly, by the page that knows.
 - **ov.html** (626 lines): page: SparrowMap · Officer review
   SparrowMap · Officer review 7, loadWallet 184, api 185, toast 201, el 208, clear 214, when 215, fmtN 216, gate 219, ungate 224, start 239, renderStats 273, showTab 292, qParams 301, loadQueue 307, queueRow 321, openGroup 344, renderGroup 355, field 397, ticked 430, afterLink 433, findOfficers 456, loadOfficers 484, openOfficer 507, renderOfficer 512, statusBtn 537, loadLog 608
@@ -497,6 +499,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 27
 - **nav_probe.py** (71 lines): Ask the routing engine what it actually returns, rather than trusting docs.
   main 26
+- **news_feed.py** (44 lines): Build public/news_cams.json: the PUBLIC traffic cameras the SparrowMap News live view (/news) cycles.
+  get 17, km 18, main 20, ok 29
 - **orbit_watch.py** (245 lines): Find aircraft that are CIRCLING, not passing through.
   hav 68, bearing 77, turn_total 85, analyse 103, poll 130, load 138, save 145, gov_registry 150, main 160
 - **ov_local.py** (48 lines): Open the officer review surface on this machine.
