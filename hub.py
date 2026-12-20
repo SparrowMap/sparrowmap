@@ -1333,7 +1333,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         # Nobody frames this map. Clickjacking a "retract" button would be a
         # quiet way to vandalise the record.
-        self.send_header("X-Frame-Options", "DENY")
+        # 12-20 ONE exception, his words "put the livestream up ... the first thing you see on the website": the
+        # read-only /news live view (no buttons, public data only) may be framed by our own landing site, nobody else.
+        news_embed = self.path.split("?")[0] == "/news"
+        if not news_embed:
+            self.send_header("X-Frame-Options", "DENY")
         # Everything this site loads, it ships. Leaflet is vendored, there is
         # no CDN and no analytics, so the policy can be strict enough to
         # actually contain an injection rather than decorate the response.
@@ -1361,7 +1365,10 @@ class Handler(BaseHTTPRequestHandler):
             # the map is a silent blank. (The camera model's wasm is covered by
             # 'wasm-unsafe-eval' above; this is the map's equivalent.)
             "worker-src 'self' blob:; "
-            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+            "connect-src 'self'; "
+            + ("frame-ancestors https://sparrowmap.com https://www.sparrowmap.com; " if news_embed
+               else "frame-ancestors 'none'; ")
+            + "base-uri 'none'; "
             "form-action 'self'")
 
         # The public map is meant to be embeddable and mirrorable by anyone.
