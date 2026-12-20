@@ -46,6 +46,10 @@ import os
 import subprocess
 import sys
 import time
+# A Windows cp1252 console crashed on the final "deployed" emoji (12-20) after a good deploy: never die on printing.
+for _s in (sys.stdout, sys.stderr):
+    try: _s.reconfigure(errors="replace")
+    except Exception: pass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
