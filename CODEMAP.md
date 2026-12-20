@@ -448,8 +448,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _get 248, list_courts 317, build_query 366, run_key 389, _d 438, count_for 442, plan_windows 461, sweep_range 490, sweep_windowed 522, plan 558, sweep_states 603, _row 638, enrich_ids 671, sweep 731, report 857, queue 906, main 934
 - **demote_unverified.py** (101 lines): Demote public sightings that no human ever checked.
   main 60
-- **deploy.py** (698 lines): The only way to put code on the box.
-  say 68, _run 85, git 90, ssh 94, scp 101, _sha256 113, _release_manifest 122, release_app 144, deliver_by_bundle 179, _select 259, _ps 285, _came_up 312, sync_local 341, main 442
+- **deploy.py** (702 lines): The only way to put code on the box.
+  say 72, _run 89, git 94, ssh 98, scp 105, _sha256 117, _release_manifest 126, release_app 148, deliver_by_bundle 183, _select 263, _ps 289, _came_up 316, sync_local 345, main 446
 - **enrich_police.bat** (12 lines): Resumable party enrichment. Safe to re-run: the queue is parties_checked IS NULL.
 - **export_public.py** (225 lines): Export the whole public record as a checkable bundle anyone can host.
   sh 89, main 144

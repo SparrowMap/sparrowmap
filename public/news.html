@@ -1,0 +1,128 @@
+<!doctype html>
+<!-- SparrowMap News live view (/news): recent PUBLIC sightings + live PUBLIC traffic cameras, cycling, in the same news look as the SparrowMap News videos (sparrow_content/daily/news.py). -->
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SparrowMap News - live view</title>
+<link rel="icon" href="/static/favicon.ico" sizes="any">
+<style>
+  html,body{margin:0;height:100%;background:#050a12;overflow:hidden;font-family:Bahnschrift,"DIN Alternate","Segoe UI",Arial,sans-serif;color:#f0f6fa}
+  #stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;
+    background:radial-gradient(ellipse at 50% 45%,#0a1628 0%,#08111e 55%,#04080e 100%)}
+  #grid{position:absolute;inset:-80px;background-image:linear-gradient(rgba(43,134,224,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(43,134,224,.13) 1px,transparent 1px);
+    background-size:80px 80px;animation:drift 7s linear infinite}
+  @keyframes drift{to{transform:translate(80px,80px)}}
+  .chip{display:inline-block;padding:6px 18px;font-weight:600;letter-spacing:.5px;white-space:nowrap}
+  .blue{background:#2b86e0}.red{background:#dc323c}.dark{background:#0c1828;color:#aac4de}
+  #bug{position:absolute;left:70px;top:46px;display:flex;align-items:center;gap:12px;font-size:46px;font-weight:600}
+  #bug img{width:62px;height:62px}#bug .chip{font-size:36px;padding:4px 14px}
+  #clock{position:absolute;right:70px;top:56px;font-size:38px;text-align:right}
+  #live{font-size:28px;margin-right:14px;vertical-align:4px}
+  #panel{position:absolute;left:300px;top:160px;width:1320px;height:610px;display:flex;align-items:center;justify-content:center}
+  #frame{position:relative;border:6px solid #2b86e0;line-height:0;transition:opacity .35s}
+  #frame img{max-width:1308px;max-height:598px;min-height:420px;display:block}
+  #tag{position:absolute;left:-6px;bottom:100%;font-size:28px;line-height:1.2;padding:4px 12px}
+  #lt{position:absolute;left:120px;top:800px;width:1680px;transition:opacity .35s}
+  #lt .row{display:flex;gap:14px;align-items:center;font-size:40px}#lt .row .chip.small{font-size:32px}
+  #ltbox{margin-top:8px;background:rgba(8,16,30,.85);border-left:8px solid #2b86e0;padding:6px 26px 10px}
+  #title{font-size:64px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sub{font-size:42px;color:#aac4de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ticker{position:absolute;left:0;top:1008px;width:1920px;height:62px;background:rgba(8,18,34,.95);border-top:3px solid #2b86e0;overflow:hidden}
+  #ticker .lab{position:absolute;left:0;top:0;bottom:0;z-index:2;display:flex;align-items:center;font-size:32px;padding:0 16px;background:#2b86e0}
+  #track{position:absolute;top:8px;white-space:nowrap;font-size:36px;will-change:transform}
+  #track b{color:#2b86e0;padding:0 22px}
+  #swipe{position:absolute;top:0;left:-1400px;width:1100px;height:1080px;background:#2b86e0;transform:skewX(-20deg);border-left:30px solid #f0f6fa;pointer-events:none}
+  #swipe.go{animation:swipe .55s ease-in-out}
+  @keyframes swipe{from{left:-1400px}to{left:2300px}}
+  .hide{opacity:0}
+</style></head>
+<body>
+<div id="stage">
+  <div id="grid"></div>
+  <div id="bug"><img src="/static/mark.png" alt=""><span>SPARROWMAP</span><span class="chip blue">NEWS</span></div>
+  <div id="clock"><span id="live" class="chip red">LIVE</span><span id="now"></span></div>
+  <div id="panel"><div id="frame" class="hide"><span id="tag" class="chip dark"></span><img id="pic" alt=""></div></div>
+  <div id="lt" class="hide">
+    <div class="row"><span id="lab" class="chip red"></span><span id="chip2" class="chip blue small"></span><span id="sid" class="chip dark small"></span></div>
+    <div id="ltbox"><div id="title"></div><div id="sub"></div></div>
+  </div>
+  <div id="ticker"><div class="lab">SPARROWMAP</div><div id="track"></div></div>
+  <div id="swipe"></div>
+</div>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var HOLD = 9000, sightings = [], cams = [], slide = 0, si = 0, ci = 0;
+  function fit(){ var s = Math.min(innerWidth / 1920, innerHeight / 1080), st = $("stage");
+    st.style.transform = "translate(" + (innerWidth - 1920 * s) / 2 + "px," + (innerHeight - 1080 * s) / 2 + "px) scale(" + s + ")"; }
+  addEventListener("resize", fit); fit();
+  function j(u){ return fetch(u, {cache: "no-store"}).then(function(r){ if(!r.ok) throw r.status; return r.json(); }); }
+  function n(x){ return Number(x).toLocaleString("en-US"); }
+  function clock(){ $("now").textContent = new Date().toLocaleTimeString("en-US", {hour: "numeric", minute: "2-digit"}).toUpperCase(); }
+  setInterval(clock, 1000); clock();
+  function ago(ts){ var m = Math.round((Date.now() / 1000 - ts) / 60);
+    return m < 1 ? "JUST NOW" : m < 60 ? m + " MIN AGO" : m < 1440 ? Math.round(m / 60) + (m < 90 ? " HOUR AGO" : " HOURS AGO") : Math.round(m / 1440) + " DAYS AGO"; }
+  /* ---------------- data: only what the public map already shows */
+  function loadSightings(){
+    ticker();
+    return j("/api/sightings?vclass=police&since=" + Math.floor(Date.now() / 1000 - 86400)).then(function(d){
+      var withSnap = d.filter(function(s){ return s.snap && s.tier === "public"; });
+      if(withSnap.length) sightings = withSnap.slice(0, 16);
+    }).catch(function(){});
+  }
+  function ticker(){
+    j("/api/stats").then(function(st){
+      var it = [n(st.sightings_24h) + " VEHICLES SEEN IN THE LAST 24 HOURS", n(st.public_24h) + " POLICE AND GOVERNMENT VEHICLES ON THE MAP IN THE LAST 24 HOURS",
+                n(st.nodes_online) + " CAMERAS ONLINE RIGHT NOW", "PUBLIC CAMERAS SHOWN HERE ARE THE AGENCIES' OWN LIVE PICTURES",
+                "LIVE MAP: MAP.SPARROWMAP.COM"];
+      var h = it.join("<b>&bull;</b>") + "<b>&bull;</b>"; $("track").innerHTML = h + h;
+    }).catch(function(){});
+  }
+  var tx = 0, last = performance.now();
+  function roll(t){ var tr = $("track"), w = tr.scrollWidth / 2; tx -= (t - last) * .15; last = t;
+    if(w && -tx > w) tx += w; tr.style.transform = "translateX(" + (tx + 240) + "px)"; requestAnimationFrame(roll); }
+  requestAnimationFrame(roll);
+  /* ---------------- slides */
+  var showTok = 0;
+  function show(o){
+    var tok = ++showTok;
+    $("swipe").classList.remove("go"); void $("swipe").offsetWidth; $("swipe").classList.add("go");
+    $("frame").classList.add("hide"); $("lt").classList.add("hide");
+    var img = new Image();
+    img.onload = function(){ if(tok !== showTok) return; setTimeout(function(){
+      if(tok !== showTok) return;
+      $("pic").src = img.src; $("tag").textContent = o.tag; $("lab").textContent = o.lab; $("lab").className = "chip " + o.labc;
+      $("chip2").textContent = o.chip2 || ""; $("chip2").style.display = o.chip2 ? "" : "none";
+      $("sid").textContent = o.sid || ""; $("sid").style.display = o.sid ? "" : "none";
+      $("title").textContent = o.title; $("sub").textContent = o.sub; $("live").style.display = o.live ? "" : "none";
+      $("frame").classList.remove("hide"); $("lt").classList.remove("hide"); }, 260); };
+    img.onerror = function(){ if(tok === showTok) next(); };
+    img.src = o.src;
+  }
+  function sightingSlide(s){
+    return j("/api/sighting/" + s.id).then(function(d){
+      var w = d.where || {}, human = (d.reviewed || "").indexOf("confirmed") === 0 && d.decided_by === "human";
+      var parts = [w.place, w.road].filter(Boolean);
+      return {src: "/snap/" + encodeURIComponent(s.snap), tag: (w.kind === "public_cam" ? "PUBLIC CAMERA" : "SPARROWMAP CAMERA") + " · REAL STILL, NOT EDITED",
+              lab: (d.vclass || "government").toUpperCase() + " SIGHTING", labc: "red", chip2: human ? "APPROVED BY A PERSON" : "", sid: "#" + d.id,
+              title: (w.camera || w.road || "SparrowMap camera").toUpperCase(), sub: parts.concat([ago(d.ts)]).join(" · ").toUpperCase(), live: false};
+    });
+  }
+  function camSlide(i){
+    var c = cams[i];
+    return Promise.resolve({src: "/newscam/" + c.k + ".jpg?t=" + Date.now(), tag: "PUBLIC CAMERA · " + c.agency.toUpperCase(),
+            lab: "PUBLIC CAMERA", labc: "blue", chip2: "LIVE", sid: "", title: c.name.replace(/^\(.*?\)\s*/, "").toUpperCase(),
+            sub: (c.city + " · picture from " + c.agency).toUpperCase(), live: true});
+  }
+  function next(){
+    slide++;
+    var p = (slide % 2 && sightings.length) || !cams.length ? sightingSlide(sightings[si++ % sightings.length]) : camSlide(ci++ % cams.length);
+    p.then(show).catch(function(){ setTimeout(next, 500); });
+  }
+  Promise.all([loadSightings(), j("/static/news_cams.json").then(function(d){ cams = (d.cams || []).map(function(c, k){ c.k = k; return c; }); }).catch(function(){})]).then(function(){
+    // shuffle the cameras so every viewer does not hit the same one at once
+    for(var k = cams.length - 1; k > 0; k--){ var r = Math.floor(Math.random() * (k + 1)), t = cams[k]; cams[k] = cams[r]; cams[r] = t; }
+    next(); setInterval(next, HOLD); setInterval(loadSightings, 120000);
+  });
+})();
+</script>
+</body></html>

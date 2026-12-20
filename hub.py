@@ -1548,6 +1548,38 @@ class Handler(BaseHTTPRequestHandler):
             self._drain_body()
         self._json({"error": msg}, code)
 
+    _NEWSCAM: dict = {}
+    def _newscam(self, key: str) -> None:
+        """A PUBLIC traffic camera's current picture for /news, by its index in public/news_cams.json.
+
+        The site's CSP keeps images same-origin, so the page cannot load the DOT's
+        picture itself. This is NOT an open proxy: only URLs listed in news_cams.json
+        (built at home by tools/news_feed.py from the public camera sources) can be
+        fetched, and each one at most once per 20 s however many people watch."""
+        try:
+            cams = json.loads((PUBLIC / "news_cams.json").read_text(encoding="utf-8"))["cams"]
+            cam = cams[int(Path(key).stem)]
+        except Exception:
+            return self._err(404, "not found")
+        hit = self._NEWSCAM.get(cam["url"])
+        if not hit or time.time() - hit[0] > 20:
+            import urllib.request
+            try:
+                req = urllib.request.Request(cam["url"], headers={"User-Agent": "SparrowMap news view"})
+                body = urllib.request.urlopen(req, timeout=6).read(3_000_000)
+                if body[:2] != b"\xff\xd8":
+                    raise ValueError("not a jpeg")
+                hit = self._NEWSCAM[cam["url"]] = (time.time(), body)
+            except Exception:
+                if not hit:
+                    return self._err(502, "camera did not answer")
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(hit[1])))
+        self.send_header("Cache-Control", "public, max-age=15")
+        self.end_headers()
+        self.wfile.write(hit[1])
+
     def _file(self, path: Path) -> None:
         if not path.is_file():
             return self._err(404, "not found")
@@ -2279,6 +2311,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._file(PUBLIC / "vendor" / Path(p[8:]).name)
             if p.startswith("/static/"): return self._file(PUBLIC / Path(p[8:]).name)
             if p.startswith("/snap/"):   return self._file(SNAPS / Path(unquote(p[6:])).name)
+            # SPARROWMAP NEWS live view (12-20): the page, and the PUBLIC traffic cameras it cycles.
+            if p == "/news":
+                return self._file(PUBLIC / "news.html")
+            if p.startswith("/newscam/"):
+                return self._newscam(p[9:])
 
             # --- reviewer app (token-gated; separate from operator /review) ---
             if p == "/drive":

@@ -1,0 +1,197 @@
+{
+ "note": "public traffic cameras for /news; built by tools/news_feed.py",
+ "cams": [
+  {
+   "name": "I-74 at Elmore St",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cincinnati",
+   "url": "https://itscameras.dot.state.oh.us:443/images/artimis/CCTV140.jpg"
+  },
+  {
+   "name": "I-74 at Wesselman Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cincinnati",
+   "url": "https://itscameras.dot.state.oh.us/images/artimis/CCTV149.jpg"
+  },
+  {
+   "name": "I-75 at Sharon Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cincinnati",
+   "url": "https://itscameras.dot.state.oh.us/images/artimis/CCTV004a-L.jpg"
+  },
+  {
+   "name": "I-75 at Allen Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cincinnati",
+   "url": "https://itscameras.dot.state.oh.us/images/artimis/CCTV066a.jpg"
+  },
+  {
+   "name": "I-75 at SR-562",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cincinnati",
+   "url": "https://itscameras.dot.state.oh.us:443/images/artimis/CCTV4163.jpg"
+  },
+  {
+   "name": "I-275 at RRCC Hwy",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cincinnati",
+   "url": "https://itscameras.dot.state.oh.us:443/images/artimis/CCTV4178.jpg"
+  },
+  {
+   "name": "I-275 at MM 52.4",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cincinnati",
+   "url": "https://itscameras.dot.state.oh.us:443/images/artimis/CCTV4182.jpg"
+  },
+  {
+   "name": "CCTV06027 I-71/I-75 at Dixie Hwy",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Cincinnati",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_06_75_1877.jpg"
+  },
+  {
+   "name": "US-33 at W of Avery Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us:443/images/CMH/2134.jpg"
+  },
+  {
+   "name": "(City of Columbus) I-71 at Lester Dr/Spring St",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us/images/CMH/Lestor-Spring.jpg"
+  },
+  {
+   "name": "(City of Columbus) High St at Rathmell Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us/images/CMH/High-Rathmell.jpg"
+  },
+  {
+   "name": "(City of Columbus) Broad St at McNaughten Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us/images/CMH/Broad-McNaughten.jpg"
+  },
+  {
+   "name": "SR-315 at Henderson Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us/images/CMH/CMH058.jpg"
+  },
+  {
+   "name": "I-270 at Livingston Ave",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us:443/images/CMH/CCTV2193.jpg"
+  },
+  {
+   "name": "(City of Columbus) Hard Rd at Smoky Row Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us:443/images/CMH/Hard-SmokyRow.jpg"
+  },
+  {
+   "name": "(City of Columbus) Hilliard-Rome Rd at Feder Rd & Fisher Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Columbus",
+   "url": "https://itscameras.dot.state.oh.us:443/images/CMH/HilliardRome-FederFisher.jpg"
+  },
+  {
+   "name": "I-271 at White Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/CLE207-L.jpg"
+  },
+  {
+   "name": "I-71 at I-90 / I-490",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/CLE127-L.jpg"
+  },
+  {
+   "name": "I-480 at W 220th St",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/I-480_at_W_220th_St.jpg"
+  },
+  {
+   "name": "I-71 at W 140th St",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/CLE045-L.jpg"
+  },
+  {
+   "name": "I-90 at SR-2 / Lakeland Fwy",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/CLE154-L.jpg"
+  },
+  {
+   "name": "I-271 at SR-14 / Broadway Ave",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/CLE189-L.jpg"
+  },
+  {
+   "name": "I-271 at US-322 / Mayfield Rd",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/CLE201-L.jpg"
+  },
+  {
+   "name": "SR-176 S of I-71",
+   "agency": "Ohio DOT (OHGO)",
+   "city": "Cleveland",
+   "url": "https://itscameras.dot.state.oh.us/images/CLE/CLE177-L.jpg"
+  },
+  {
+   "name": "CCTV05161 I-71 at Old Brownsboro Rd",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_71_0103.jpg"
+  },
+  {
+   "name": "CCTV05034 I-65 at Grade Ln.",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_65_1297.jpg"
+  },
+  {
+   "name": "CCTV05015 I-65 at Eastern Pkwy",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_65_1330.jpg"
+  },
+  {
+   "name": "CCTV05125 I-64 WB at the 6.1 MM",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_64_0061_EB.jpg"
+  },
+  {
+   "name": "CCTV05115 KY841 at tunnel entrance",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_841_0373.jpg"
+  },
+  {
+   "name": "CCTV05130 I-65 on the Kennedy Bridge at MP 136.8",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_65_1368.jpg"
+  },
+  {
+   "name": "CCTV05028 I-64 East at 22nd Street",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_64_0030.jpg"
+  },
+  {
+   "name": "CCTV05017 I-64 at 9th St",
+   "agency": "Kentucky Transportation Cabinet (TRIMARC)",
+   "city": "Louisville",
+   "url": "https://www.trimarc.org/images/milestone/CCTV_05_64_0040.jpg"
+  }
+ ]
+}
