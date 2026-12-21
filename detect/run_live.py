@@ -37,6 +37,12 @@ import threading
 import time
 from pathlib import Path
 
+# 12-20: pyarrow (pulled in by pandas via transformers) crashed this process in
+# arrow.dll (0xc0000005) ~256 times from 16:36, each crash a ~300 MB dump and a
+# camera restart. The detector never uses pyarrow and pandas runs without it, so
+# keep it out: None in sys.modules makes `import pyarrow` a plain ImportError.
+sys.modules.setdefault("pyarrow", None)
+
 import cv2
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
