@@ -31,6 +31,9 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from detect import no_pyarrow  # noqa: E402,F401  (before anything that loads pandas: arrow.dll crash)
+
 import numpy as np
 from PIL import Image
 

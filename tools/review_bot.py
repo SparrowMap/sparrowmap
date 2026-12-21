@@ -50,6 +50,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")     # CLIP is cached; an expired HF
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from detect import no_pyarrow  # noqa: E402,F401  (before anything that loads pandas: arrow.dll crash)
 from core import DATA                                    # noqa: E402
 from detect import review_bot as rb                      # noqa: E402
 
