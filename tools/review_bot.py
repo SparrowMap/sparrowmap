@@ -221,7 +221,7 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
                     row["bot"] == "not" and (m == "shadow" or acts_on(m, row["bot_rule"] or ""))):
                 continue
             h = meta.get("head") or {}
-            shown = bool(h.get("near_miss")) or h.get("conf") is None or h.get("threshold") is None                 or float(h["conf"]) >= float(h["threshold"])
+            shown = bool(h.get("near_miss")) or bool(h.get("draw")) or h.get("conf") is None or h.get("threshold") is None                 or float(h["conf"]) >= float(h["threshold"])
             if not shown:
                 continue                  # already in the head-rejected pile: not part of any group
             waiting.append((int(s_), row["node"], row["ts"],

@@ -104,12 +104,14 @@ def ts_of(sid: int, anchors: list) -> float | None:
     return t0 + (t1 - t0) * (sid - i0) / max(1, i1 - i0)
 
 
-def parse_log(want: set) -> dict:
+def parse_log(want: set, since: float = 0.0) -> dict:
     """sid -> (cycle_end_hms, prev_end_hms, k, n_printed) for wanted sids."""
     found, cur, prev = {}, [], None
     from rotlog import chain
     # Oldest first: the old single log, then the rotated files, then the live one.
-    for path in ([LOG] if LOG.exists() else []) + chain(ROT_LOG):
+    # The old single log ended 10-28 and is 1.4 GB: skip it when no verdict can be in it.
+    old = [LOG] if LOG.exists() and LOG.stat().st_mtime > since - 3 * 86400 else []
+    for path in old + chain(ROT_LOG):
       with open(path, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
             m = CROP.match(line)
@@ -195,7 +197,7 @@ def main() -> None:
     verdicts, anchors = fetch(args, since)
     print(f"{len(verdicts):,} sightings with a human verdict since {args.since}; "
           f"{len(anchors):,} time anchors", flush=True)
-    found = parse_log(set(verdicts))
+    found = parse_log(set(verdicts), since)
     print(f"{len(found):,} of them appear in the puller log "
           f"({time.time() - t0:.0f}s)", flush=True)
 
@@ -237,12 +239,13 @@ def main() -> None:
         if have and have != want and d.get("labelled_from") != "rv_review":
             conflict += 1                 # a human labelled it otherwise: keep
             continue
-        if have == want and d.get("sampling") == "pen":
+        tag = "draw" if d.get("draw_p") else "pen"    # a random-draw card, see box_puller.draw_p
+        if have == want and d.get("sampling") == tag:
             same += 1
             continue
         if not args.dry_run:
             d.update(label=want, labelled_at=vts, labelled_from="rv_review",
-                     labelled_by=actor or "reviewer", sampling="pen",
+                     labelled_by=actor or "reviewer", sampling=tag,
                      label_vocab=labelbank.LABEL_VOCAB)
             jf.write_text(json.dumps(d, indent=1), encoding="utf-8")
             bank_index.update_one(db, jf.parent.name, jf.stem, commit=False)

@@ -57,6 +57,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from core import DATA                              # noqa: E402
 from detect import bank as _bank                  # noqa: E402
 from detect.vehicle_id import VehicleIdentifier    # noqa: E402
 
@@ -195,6 +196,27 @@ MIN_CONF, MIN_MARGIN = 0.96, 0.90
 # They are flagged `near_miss` so the reviewer knows the model said "almost",
 # and the threshold itself is NOT lowered - nothing publishes without a person.
 NEAR_MISS_FLOOR = 0.80
+
+# A FEW RANDOM CARDS, SO THE HEAD'S MISSES CAN BE COUNTED (his yes, 12-12).
+# The pen only shows what the head picked, so nobody ever sees a patrol car it
+# missed. Of the public-camera crops the head turned down, a few go to the pen
+# anyway, picked by the sighting id's hash (never by looks). The odds are written
+# with the crop, so one missed patrol car drawn at 1 in 1,000 stands for 1,000.
+# Odds per score band: data/models/random_draw.json, [[lowest score, odds], ...].
+# No file = no draws.
+DRAW_FILE = DATA / "models" / "random_draw.json"
+DRAW_LOG = DATA / "models" / "random_draws.jsonl"
+
+
+def draw_p(sid: int, head_conf: float) -> float:
+    """The odds this crop was drawn with, or 0 when it was not drawn."""
+    try:
+        bands = json.loads(DRAW_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return 0.0
+    p = next((q for low, q in sorted(bands, reverse=True) if head_conf >= low), 0.0)
+    u = int(hashlib.sha256(f"draw{sid}".encode()).hexdigest()[:12], 16) / 16 ** 12
+    return float(p) if u < p else 0.0
 
 # 🚨 THE SAME CROP WAS BEING SCORED UP TO FOUR TIMES.
 #
@@ -538,6 +560,7 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
         # network runs - especially the ones a human later calls civilian, which
         # are the hard negatives (the black-SUV false positives) it needs most.
         # Unlabelled here; a review verdict or a labelling pass sets the label.
+        drawn = 0.0
         try:
             banked = _bank.bank_remote(
                 jpg_path.read_bytes(), meta.get("node_name") or "remote",
@@ -551,7 +574,16 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
                                  "margin": r["margin"], "scores": r["scores"],
                                  "head_conf": hc, "head_gov": bool(head_pos)}
                     d["sighting_id"] = sid    # so a review verdict can label it
+                    p = (draw_p(sid, hc) if hc is not None and ranks[jm] == 2
+                         and not (marked or candidate or args.dry_run) else 0.0)
+                    if p:
+                        d["draw_p"] = p
                     sc.write_text(json.dumps(d, indent=1), encoding="utf-8")
+                    if p:
+                        with open(DRAW_LOG, "a", encoding="utf-8") as f:
+                            f.write(json.dumps({"sid": sid, "p": p, "head": hc,
+                                                "t": time.time(), "file": str(sc)}) + "\n")
+                        drawn = p
         except Exception:
             pass          # banking is a bonus; never fail the pull for it
 
@@ -567,7 +599,7 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
         #
         # Kept as a separate flag rather than folded into `candidate` because
         # the reviewer should be able to see which ones both models liked.
-        if marked or candidate:
+        if marked or candidate or drawn:
             vclass = "police" if r["vclass"] == "police" else "gov"
             review.append({
                 "id": sid, "vclass": vclass, "head_conf": hc,
@@ -586,6 +618,8 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
                 # Below the head's bar but above NEAR_MISS_FLOOR. review_api
                 # shows it in the normal queue instead of the rejected pile.
                 "near_miss": near_miss,
+                # A random check, not a suspect: the card says so.
+                "draw": bool(drawn),
                 # 🚨 CARRY THE CROP TO THE PEN. The box moves its own inbox
                 # copy into the review pen - but mirror._prune_inbox deletes
                 # inbox crops after 12h, so if this puller was delayed (a
@@ -600,9 +634,11 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
                         + f"{r['vclass']} conf {r['conf']:.2f}"
                         + (f", head {hc:.2f}" if hc is not None else "")
                         + (" (near miss, under the bar)" if near_miss else "")
+                        + (" (random check, the model said no)" if drawn else "")
                         + " - needs a human")})
             tag = ("  -> REVIEW (strong)" if marked
-                   else "  -> REVIEW (near miss)" if near_miss else "  -> REVIEW")
+                   else "  -> REVIEW (near miss)" if near_miss
+                   else "  -> REVIEW (random check)" if drawn else "  -> REVIEW")
             _remember(sid, digest, review[-1])
         else:
             discard.append(sid)

@@ -85,6 +85,11 @@ body{
 }
 
 /* ---------- hero ---------- */
+.live{margin:18px 0 0}
+.live .screen{position:relative;width:100%;aspect-ratio:16/9;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#000}
+.live iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.live .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:10px;font-size:13.5px;color:var(--steel)}
+.live .bar .btn{margin-left:auto}
 .hero{padding:clamp(48px,10vw,104px) 0 clamp(32px,6vw,56px)}
 .eyebrow{
   font-family:var(--mono);font-size:12px;letter-spacing:.28em;color:var(--blue-hi);
@@ -206,6 +211,19 @@ footer a{color:var(--steel)}
          than asking. -->
     <a class="signin" href="https://map.sparrowmap.com/signin">Camera sign in</a>
   </header>
+
+  <!-- 12-20 his words: "put the livestream up too. It should be the first thing you see on the website".
+       The live news view is served by the map hub (/news); hub.py lets ONLY sparrowmap.com frame it,
+       and _headers allows frame-src map.sparrowmap.com for this page. -->
+  <section class="live" aria-label="SparrowMap live">
+    <div class="screen">
+      <iframe src="https://map.sparrowmap.com/news" title="SparrowMap News, live" loading="eager" referrerpolicy="no-referrer" allow="autoplay; fullscreen"></iframe>
+    </div>
+    <div class="bar">
+      <span>Live: the latest public sightings and public traffic cameras.</span>
+      <a href="https://map.sparrowmap.com" class="btn">Open the live map</a>
+    </div>
+  </section>
 
   <section class="hero framed">
     <p class="eyebrow rise">Watching the watchers</p>

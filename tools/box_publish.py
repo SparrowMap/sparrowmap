@@ -104,6 +104,7 @@ def review_one(item: dict) -> None:
     meta["head"] = {"conf": item.get("head_conf"), "vclass": item.get("vclass"),
                     "threshold": item.get("head_threshold"),
                     "near_miss": bool(item.get("near_miss")),
+                    "draw": bool(item.get("draw")),
                     "why": item.get("why"), "at": time.time()}
     # The crop the reviewer sees. Prefer the box's own inbox copy; fall back to
     # the crop the puller carried in the verdict. mirror._prune_inbox deletes

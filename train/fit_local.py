@@ -53,6 +53,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import detect.no_pyarrow   # noqa: E402,F401  - before sklearn and CLIP, or arrow.dll crashes
 import labelbank   # noqa: E402  - for LABEL_VOCAB; see the POSITIVE note below
 from core import DATA   # noqa: E402
 from sklearn.metrics import average_precision_score   # noqa: E402
@@ -161,6 +162,9 @@ APPROVED_FOR_TRAINING = {
     "pen",         # human review-pen verdicts (tools/sync_pen_labels.py). The
                    # head CHOSE these crops, so they train but are never in
                    # MEASURABLE - measuring on them is selection bias.
+    "draw",        # random-draw cards in the pen (box_puller.draw_p), judged by
+                   # a human. Drawn with KNOWN UNEQUAL odds, so they train but
+                   # are not in MEASURABLE: tools/nightly_head.py weighs them.
 }
 
 # ⚠️ THE LIST ABOVE IS EVERY MODE THE LABELLING PAGE OFFERS, AND THAT IS THE
@@ -323,13 +327,14 @@ def load() -> tuple[np.ndarray, np.ndarray, np.ndarray, list]:
         # Pen rows are "pen" whatever the old sync stamped on them: it wrote
         # sampling="review", which would have put head-chosen crops in the
         # measured set.
-        src.append("pen" if pen else
+        src.append(("draw" if d.get("draw_p") else "pen") if pen else
                    "scraped" if d.get("source") == "scraped"
                    else (d.get("sampling") or "review"))
         meta.append({"rel": rel, "clip_conf": float(clip.get("conf") or 0),
                      "clip_class": clip.get("vclass"),
                      "clip_margin": float(clip.get("margin") or 0),
                      "ts": float(d.get("ts") or 0.0),
+                     "labelled_at": float(d.get("labelled_at") or 0.0),
                      "node": d.get("node_id") or ""})
     return np.array(X), np.array(y), np.array(src), meta
 
@@ -370,6 +375,43 @@ def pr(scores, y, t):
     p = tp / (tp + fp) if tp + fp else float("nan")
     r = tp / (tp + fn) if tp + fn else float("nan")
     return p, r, tp, fp, fn
+
+
+def live_cutoff() -> float:
+    """When the live head's labels ended: rows labelled later are new to it."""
+    if not MODEL_OUT.exists():
+        return 0.0
+    z = np.load(MODEL_OUT, allow_pickle=True)
+    return float(z["label_cutoff"]) if "label_cutoff" in z else MODEL_OUT.stat().st_mtime
+
+
+def fit_scores(X, y, train, test, C):
+    """Fit scaler + head on `train`, score `test`."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.preprocessing import StandardScaler
+    sc = StandardScaler().fit(X[train])
+    clf = LogisticRegression(max_iter=5000, C=C, class_weight="balanced")
+    clf.fit(sc.transform(X[train]), y[train])
+    return clf.predict_proba(sc.transform(X[test]))[:, 1]
+
+
+def pen_holdout(X, y, src, meta, groups, C, days: float, floor: float):
+    """Score the newest `days` of pen verdicts with a head that never saw them.
+
+    Every one of these crops was picked by the LIVE head, so this cannot say
+    whether the new head is better. It answers the one question that matters
+    before swapping: how many vehicles a person CONFIRMED as police would the new
+    head have kept out of the pen (score under `floor`)?
+    Returns (police, police hidden, civilians, civilians hidden) or None.
+    """
+    at = np.array([m["labelled_at"] for m in meta])
+    test = (src == "pen") & (at > at.max() - days * 86400)
+    train = _trainable(src) & ~test & ~np.isin(groups, groups[test])
+    if not test.any() or y[test].sum() == 0 or len(set(y[train])) < 2:
+        return None
+    s, yt = fit_scores(X, y, np.where(train)[0], np.where(test)[0], C), y[test]
+    return (int((yt == 1).sum()), int(((s < floor) & (yt == 1)).sum()),
+            int((yt == 0).sum()), int(((s < floor) & (yt == 0)).sum()))
 
 
 def main() -> None:
@@ -422,6 +464,15 @@ def main() -> None:
     ap.add_argument("--exclude", default="",
                     help="comma-separated sampling tags to drop from TRAINING "
                          "as well (e.g. machine,community)")
+    ap.add_argument("--versus-live", action="store_true",
+                    help="gate against the LIVE head instead of zero-shot: its "
+                         "recipe (only the labels it had) is refitted on the same "
+                         "folds, and the new head must not lose on either number "
+                         "and must win one. Used by tools/nightly_head.py.")
+    ap.add_argument("--max-hidden", type=float, default=0.02,
+                    help="--versus-live: largest share of recently confirmed "
+                         "police the new head may score under the pen's floor")
+    ap.add_argument("--report", default="", help="write the numbers here as json")
     args = ap.parse_args()
     if args.exclude:
         for t in args.exclude.split(","):
@@ -452,6 +503,10 @@ def main() -> None:
     oof_head = np.full(len(y), np.nan)
     oof_clip = np.full(len(y), np.nan)
     cam_idx = np.where(cam)[0]
+
+    at = np.array([m["labelled_at"] for m in meta])
+    cutoff = live_cutoff() if args.versus_live else 0.0
+    oof_live, live_scores = np.full(len(y), np.nan), []
 
     seed_scores = []
     for seed in range(args.seeds):
@@ -485,6 +540,9 @@ def main() -> None:
                                  class_weight="balanced")
         clf.fit(sc.transform(X[train_rows]), y[train_rows])
         oof_head[test_rows] = clf.predict_proba(sc.transform(X[test_rows]))[:, 1]
+        if args.versus_live:
+            old = train_rows[at[train_rows] <= cutoff]
+            oof_live[test_rows] = fit_scores(X, y, old, test_rows, args.C)
         for r in test_rows:
             m = meta[r]
             # CLIP's own answer for the same row: its police confidence when it
@@ -493,6 +551,7 @@ def main() -> None:
                            if m["clip_class"] in ("police", "gov_dot", "emergency")
                            else 0.0)
       seed_scores.append(oof_head[cam].copy())
+      live_scores.append(oof_live[cam].copy())
 
     yt = y[cam]
     n_cam = int(cam.sum())
@@ -605,6 +664,34 @@ def main() -> None:
     else:
         print("  ❌ Not better. Leave zero-shot in place.")
 
+    passed = better_ap and better_op
+    report = {"rows": n_cam, "police": n_pos_cam, "labels": len(y),
+              "recall": float(recs.mean()), "ap": float(aps.mean()),
+              "zero_shot_recall": float(clip_r), "zero_shot_ap": float(clip_ap)}
+    if args.versus_live:
+        # The live head itself cannot be scored on these rows: it was fitted on
+        # many of them and would look perfect. Its RECIPE can, fold by fold.
+        lrecs = np.array([recall_at(s)[0] for s in live_scores])
+        laps = np.array([average_precision_score(yt, s) for s in live_scores])
+        no_loss = recs.mean() >= lrecs.mean() and aps.mean() >= laps.mean()
+        wins = max(float((recs > lrecs).mean()), float((aps > laps).mean()))
+        from detect.box_puller import NEAR_MISS_FLOOR
+        pen = pen_holdout(X, y, src, meta, groups, args.C, 14, NEAR_MISS_FLOOR)
+        hidden = pen[1] / pen[0] if pen else 1.0
+        passed = bool(no_loss and wins > 0.5 and hidden <= args.max_hidden)
+        print(f"\n  live head's recipe, same rows: recall {lrecs.mean():.0%}, "
+              f"AP {laps.mean():.3f}")
+        if pen:
+            print(f"  last 14 days of pen verdicts, never trained on: hides "
+                  f"{pen[1]}/{pen[0]} police and {pen[3]}/{pen[2]} civilians")
+        print(f"  {'PASS' if passed else 'FAIL'} against the live head")
+        report.update(live_recall=float(lrecs.mean()), live_ap=float(laps.mean()),
+                      pen_police=pen and pen[0], pen_police_hidden=pen and pen[1],
+                      pen_civilian=pen and pen[2], pen_civilian_hidden=pen and pen[3])
+    report["passed"] = bool(passed)
+    if args.report:
+        Path(args.report).write_text(json.dumps(report), encoding="utf-8")
+
     # A single split can and did report 9/10 for a model that averages 69%.
     oof_head[cam] = seed_scores[0]
 
@@ -625,7 +712,7 @@ def main() -> None:
     # --promote-anyway exists because "worse on this measurement" is not always
     # "worse" - the honest case is a deliberate retarget whose old numbers are
     # not comparable - but it has to be typed, by someone who has read why.
-    if not (better_ap and better_op) and not args.promote_anyway:
+    if not passed and not args.promote_anyway:
         print()
         print("🛑 NOT SAVED. This head did not beat what it replaces, and a")
         print("   worse classifier installed by default is how the last two")
@@ -679,6 +766,7 @@ def main() -> None:
              with_clip_features=_WITH_CLIP,
              threshold=thr if thr is not None else 0.99,
              n_train=len(y), n_pos=int(y.sum()),
+             label_cutoff=float(at.max()),
              n_cam_pos=n_pos_cam)
     print(f"saved {out_path}  (threshold {thr if thr else 'UNREACHABLE'})")
     print(f"\n⚠️  {n_pos_cam} camera-view positives, so recall moves in "

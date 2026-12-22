@@ -27,7 +27,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (326 code files; 0 without a purpose line)
+## Files (327 code files; 0 without a purpose line)
 
 
 ### ./
@@ -114,6 +114,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   class _StillFile 57, __init__ 67, _stat 74, isOpened 81, read 84, release 98, class FrameGrabber 102, __init__ 110, _open 132, start 154, stop 169, __enter__ 174, __exit__ 177, _run 181, latest 214, age 237, report 242
 - **head.py** (193 lines): The trained head, at inference time.
   _stale 65, _fresh 93, _load 107, available 142, status 150, score 158, threshold 189
+- **no_pyarrow.py** (17 lines): Import this first to keep pyarrow out of the process: arrow.dll crashes it (0xc0000005) and nothing here needs it.
+  class _NoPyarrow 9, find_spec 10
 - **pipeline.py** (819 lines): SparrowMap - the real detection pipeline.
   _is_livery_text 73, class PlateRead 82, _looks_like_plate 95, frame_quality 110, class VehiclePass 139, vote 193, heading 225, motion 242, class PlateReader 317, __init__ 320, _session_providers 367, reset_livery 394, read 406, deveil 513, _ocr_one 540, _iou 588, class _OneEuro 601, __init__ 605, _alpha 610, __call__ 615, class _BoxSmoother 629, __init__ 631, __call__ 634, class VehicleTracker 641, __init__ 664, track 679, run_video 743
 - **priority.py** (92 lines): Make the detector ask the OS not to throttle it.
@@ -122,8 +124,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   model_path 69, _sha256 108, resolve_source 161, open_stream 178, redact 226, letterbox 241, iou 252, decode 262, crop_of 290, _looks_like_plate 364, class Plates 373, __init__ 377, read 387, legible_crop 435, hold_full 467, beat_loop 475, _nmea_deg 532, _gps_nmea 540, _gps_gpsd 573, start_gps 603, gps_fix 615, enroll 627, post 651, main 669
 - **review_bot.py** (363 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
   features 72, _sigmoid 81, class Model 85, __init__ 88, looks_like 153, class Memory 166, __init__ 173, add 189, set_human 198, set_bot 204, commit 210, get 213, meta 216, repeat 224, _root 269, _is_mobile 281, group_pending 287, judge 323, log_decision 355
-- **run_live.py** (999 lines): The camera node. Watches a live stream until stopped.
-  ensure_signing_key 71, main 115, _sigint 205, _hold_fullres 484, _send_fullres 518, frame_usable 573, claim_single_instance 593, overlay_publish 655, overlay_loop 671, heartbeat_loop 697, evaluate 775, push_confirm 830, handle_pass 848, post_one 887
+- **run_live.py** (1005 lines): The camera node. Watches a live stream until stopped.
+  ensure_signing_key 77, main 121, _sigint 211, _hold_fullres 490, _send_fullres 524, frame_usable 579, claim_single_instance 599, overlay_publish 661, overlay_loop 677, heartbeat_loop 703, evaluate 781, push_confirm 836, handle_pass 854, post_one 893
 - **run_stills.py** (82 lines): Test plate localisation + OCR on real still photographs.
   main 27
 - **run_video.py** (175 lines): Run the real pipeline over a video file and report honestly.
@@ -175,7 +177,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 
 ### landing/
 - **app.js** (115 lines): Landing-page behaviour, kept OUT of the HTML so the deployed Cloudflare Pages
-- **index.html** (336 lines): page: SparrowMap
+- **index.html** (354 lines): page: SparrowMap
   SparrowMap 6
 - **install-node-linux.sh** (132 lines): SparrowMap desktop camera - turn-key installer for Linux / macOS.
   say 27, warn 28, pkg_hint 36, need 43
@@ -541,8 +543,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   letterbox 66, rows 79, pass_groups 110, main 126, embed 145
 
 ### tools/reid/
-- **analyze.py** (188 lines): Read what is PRINTED on each published patrol-car crop, and embed it.
-  agency_of 55, digit_groups 65, dominant_colors 89, main 106
+- **analyze.py** (191 lines): Read what is PRINTED on each published patrol-car crop, and embed it.
+  agency_of 58, digit_groups 68, dominant_colors 92, main 109
 - **apply.py** (82 lines): Write the links and markings that tools/reid/link.py decided, ON THE BOX.
   main 25
 - **export.py** (69 lines): ON THE BOX: dump every published police/gov sighting + its crop for the desktop.
@@ -579,8 +581,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 41
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (345 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 65, ssh 73, read_box 82, fetch_crops 103, acts_on 115, standing_send 120, his_game_running 133, one_pass 141, report 266, main 284
+- **review_bot.py** (346 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 66, ssh 74, read_box 83, fetch_crops 104, acts_on 116, standing_send 121, his_game_running 134, one_pass 142, report 267, main 285
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -707,8 +709,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   load_public 44, load_local 55, pr_curve 78, main 91
 - **fit_local.py** (694 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
   _trainable 180, _labelled_paths 229, load 248, pass_groups 337, pr 365, main 375, recall_at 503
-- **fit_review_bot.py** (383 lines): Fit the review bot's pen model from its own memory, and measure it on a later slice of the pen.
-  load_rows 51, fit 64, predict 82, oof 91, pick_bar 99, category_vectors 108, save 156, replay 167, confusion 234, main 263
+- **fit_review_bot.py** (384 lines): Fit the review bot's pen model from its own memory, and measure it on a later slice of the pen.
+  load_rows 52, fit 65, predict 83, oof 92, pick_bar 100, category_vectors 109, save 157, replay 168, confusion 235, main 264
 - **ingest_scraped.py** (184 lines): Turn scraped agency photographs into crops a human can label.
   year_in 76, crops_from 82, main 102
 - **prepare.py** (239 lines): Turn public police-vehicle photos into something a porch camera would produce.

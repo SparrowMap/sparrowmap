@@ -828,6 +828,9 @@
          checking the pile knows what they are overruling. */
       fl.textContent = "Hidden by the review bot: " + it.bot;
       fl.classList.remove("hidden");
+    } else if(it.draw){
+      fl.textContent = "Random check: the classifier said this is not police. Is it right?";
+      fl.classList.remove("hidden");
     } else if(it.near_miss){
       /* Under the classifier's bar, sent here so a person decides instead of
          the bin. Say so, or it reads as a confident candidate. */
