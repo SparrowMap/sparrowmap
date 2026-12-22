@@ -493,7 +493,12 @@ POSTED = [0, 0]      # sent, failed
 # sent for a private-tier vehicle - the 200px guarantee is untouched.
 FULLRES_HOLD: dict = {}
 _FULLRES_LOCK = threading.Lock()
-FULLRES_TTL_S = 3600.0        # match db.FULLRES_WINDOW_S; drop what the hub can no longer ask for
+# A review lands 2.6 h after capture at the median and up to 6.9 days later, so
+# an hour lost most of them. The beat names what is held and the hub answers
+# which are still undecided (`keep`); the rest is dropped then. This is the
+# backstop for a hub that does not answer.
+FULLRES_TTL_S = 7 * 86400.0
+FULLRES_SETTLE_S = 900.0      # a crop this new may not have reached the inbox yet
 FULLRES_MAX = 300
 FULLRES_EDGE = 900            # long-edge cap of the good crop
 
@@ -530,6 +535,22 @@ def _hold_fullres(sid, frame, vbox) -> None:
                     FULLRES_HOLD.pop(k, None)
     except Exception:
         pass
+
+
+def _held_ids() -> list:
+    with _FULLRES_LOCK:
+        return list(FULLRES_HOLD)
+
+
+def _drop_decided(named, want, keep) -> None:
+    """Forget the crops the hub was asked about and says can never be published."""
+    alive = {int(i) for i in (want or [])} | {int(i) for i in (keep or [])}
+    now = time.time()
+    with _FULLRES_LOCK:
+        for k in named:
+            held = FULLRES_HOLD.get(k)
+            if held and k not in alive and now - held[1] > FULLRES_SETTLE_S:
+                FULLRES_HOLD.pop(k, None)
 
 
 def _send_fullres(args, sids) -> None:
@@ -736,7 +757,6 @@ def heartbeat_loop(args, stop) -> None:
     still produces frames. Only a stalled pipeline goes dark.
     """
     import urllib.request
-    body = json.dumps({"node_id": args.node}).encode()
     warned = False
     blind_warned = False
     while not stop.is_set():
@@ -768,6 +788,8 @@ def heartbeat_loop(args, stop) -> None:
             print("  frames flowing again - resuming heartbeat")
             warned = False
         try:
+            named = _held_ids()
+            body = json.dumps({"node_id": args.node, "held": named}).encode()
             req = urllib.request.Request(
                 f"{args.hub}/api/heartbeat", method="POST", data=body,
                 headers={"Content-Type": "application/json",
@@ -784,6 +806,8 @@ def heartbeat_loop(args, stop) -> None:
             want = resp.get("want_full")
             if want:
                 _send_fullres(args, want)
+            if resp.get("keep") is not None:
+                _drop_decided(named, want, resp["keep"])
         except Exception as exc:
             print(f"  ! heartbeat failed: {exc}")
         stop.wait(30)

@@ -68,6 +68,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+import fullhold                         # noqa: E402
 import numpy as np                      # noqa: E402
 from PIL import Image                   # noqa: E402
 
@@ -1884,12 +1885,25 @@ def _iou(a, b):
     return i / ua if ua > 0 else 0.0
 
 
+FULL_EDGE = 900          # the held crop; snapshot.MAX_EDGE caps it there anyway
+
+
 def crop_b64(img: Image.Image, box) -> str:
+    """The small crop alone. See crop_pair."""
+    return crop_pair(img, box)[0]
+
+
+def crop_pair(img: Image.Image, box) -> tuple:
     """The vehicle, shrunk below plate legibility BEFORE it leaves this machine.
 
     Deliberately identical to detect/relay.crop_of. A public camera is not a
     special case: the same cap protects everybody in the frame who is not the
     vehicle being reported.
+
+    Returns (small crop as a data URL, full-size JPEG bytes or None). The second
+    is the SAME rectangle not shrunk. It is never posted: fullhold.py keeps it in
+    memory and it is used only if a human confirms the vehicle. None when the
+    vehicle was no larger than the small crop to begin with.
     """
     x0, y0, x1, y1 = box
     # Asymmetric, matching every other node kind: the roof is where the light
@@ -1899,15 +1913,26 @@ def crop_b64(img: Image.Image, box) -> str:
     sx, sy = max(0, int(x0 - pad_x)), max(0, int(y0 - pad_top))
     ex, ey = min(img.width, int(x1 + pad_x)), min(img.height, int(y1 + pad_bot))
     if ex - sx < 8 or ey - sy < 8:
-        return ""
+        return "", None
     sub = img.crop((sx, sy, ex, ey))
+    full = None
+    if max(sub.size) > SEND_EDGE and fullhold.available():
+        big = sub
+        f = FULL_EDGE / max(big.size)
+        if f < 1.0:
+            big = big.resize((max(1, int(big.width * f)),
+                              max(1, int(big.height * f))), Image.LANCZOS)
+        buf = io.BytesIO()
+        big.convert("RGB").save(buf, "JPEG", quality=85)
+        full = buf.getvalue()
     s = min(1.0, SEND_EDGE / max(sub.size))
     if s < 1.0:
         sub = sub.resize((max(1, int(sub.width * s)), max(1, int(sub.height * s))),
                          Image.LANCZOS)
     buf = io.BytesIO()
     sub.convert("RGB").save(buf, "JPEG", quality=82)
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    return ("data:image/jpeg;base64,"
+            + base64.b64encode(buf.getvalue()).decode(), full)
 
 
 # --------------------------------------------------------------------------
@@ -2497,7 +2522,7 @@ def cmd_run(args) -> int:
     t_fetch = [0.0]
     t_infer = [0.0]
 
-    def post_one(c, b, crop) -> str:
+    def post_one(c, b, crop, full=None) -> str:
         """Send one sighting. Runs in the pool, never in the sweep loop."""
         body = {"node_id": c["node_id"], "ts": time.time(),
                 "source": "phone_node", "body": b["cls"],
@@ -2513,6 +2538,8 @@ def cmd_run(args) -> int:
         try:
             with urllib.request.urlopen(req, timeout=25) as r:
                 out = json.loads(r.read() or b"{}")
+            if full and out.get("id"):
+                fullhold.put(out["id"], c["node_id"], full)
             return (f"  sent  {c['name'][:34]:<36} {b['cls']:<6} "
                     f"{b['w']:>5.0f}px  id={out.get('id')}")
         except urllib.error.HTTPError as e:
@@ -2632,7 +2659,7 @@ def cmd_run(args) -> int:
                     # One per poll: these are stills seconds apart, so several
                     # boxes are usually the same traffic seen twice.
                     b = big[0]
-                    crop = crop_b64(img, b["box"])
+                    crop, full = crop_pair(img, b["box"])
                     if not crop:
                         continue
                     key = c["node_id"]
@@ -2655,7 +2682,7 @@ def cmd_run(args) -> int:
                     #
                     # Handed to the same pool the fetches use, and drained at the
                     # end of the cycle so nothing is silently dropped.
-                    posts.append(pool.submit(post_one, c, b, crop))
+                    posts.append(pool.submit(post_one, c, b, crop, full))
                 _done += len(_batch)
                 _el = time.time() - _t0
                 print(f"  .. {_done}/{len(cams)} swept in {_el:.0f}s "
@@ -2677,6 +2704,11 @@ def cmd_run(args) -> int:
                     sent += 1
                 print(line)
             beat(reached)
+            if fullhold.available():
+                kept, gone, size = fullhold.sweep(ROOT / "data" / "inbox",
+                                                  ROOT / "data" / "review")
+                print(f"  -- full-size crops held: {kept} "
+                      f"({size / 1e6:.0f} MB), {gone} deleted as decided")
             took = time.time() - cycle_started
             if unchanged:
                 print(f"  -- {unchanged}/{len(cams)} unchanged (304, no download)")

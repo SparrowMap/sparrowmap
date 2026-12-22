@@ -58,6 +58,7 @@ KEY = os.environ.get("SPARROW_KEY", "")
 REMOTE = "/opt/sparrowmap"
 SERVICE = "sparrowmap.service"
 BETA_SERVICE = "sparrowmap-beta.service"   # optional; see tools/beta_setup.sh
+CAMS_SERVICE = "sparrowmap-cams.service"   # the public-camera poller, same checkout
 SITE = "https://map.sparrowmap.com"
 
 # Imported once at startup: changing these means the running process is stale.
@@ -620,6 +621,19 @@ def main() -> None:
         out = r.stdout.strip()
         say("skip" if out == "absent" else (" ok " if "active" in out else "fail"),
             "no beta on this box" if out == "absent" else f"beta {out or 'no reply'}")
+        # The poller runs the same checkout and was never restarted by a deploy,
+        # so a fix to it sat on disk unread. Compared by the time its own files
+        # last changed on the box, so an ordinary hub deploy leaves it alone.
+        r = ssh(f"cd {REMOTE}; if ! systemctl is-active -q {CAMS_SERVICE}; then echo absent; "
+                f"else s=$(date -d \"$(systemctl show -p ActiveEnterTimestamp --value "
+                f"{CAMS_SERVICE})\" +%s); f=$(stat -c %Y tools/public_cams.py fullhold.py "
+                f"| sort -n | tail -1); if [ $f -gt $s ]; then "
+                f"systemctl restart {CAMS_SERVICE} && sleep 3 && "
+                f"systemctl is-active {CAMS_SERVICE}; else echo current; fi; fi")
+        out = r.stdout.strip()
+        say("skip" if out in ("absent", "current")
+            else (" ok " if out.startswith("active") else "fail"),
+            f"camera poller: {out or 'no reply'}")
     else:
         print("\n6. restart")
         say("skip", "not needed" if not needs_restart else "--no-restart given")

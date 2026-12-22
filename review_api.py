@@ -25,6 +25,7 @@ from typing import Optional
 from PIL import Image
 
 import db
+import fullhold
 import mirror
 import snapshot
 import review_auth
@@ -881,10 +882,16 @@ def _publish(sid: int, reviewer: dict, force_vclass: Optional[str] = None,
     why = f"confirmed by reviewer {reviewer.get('label')} as {kind}"
 
     # Attach the pen crop as the published photo (plate-less already).
-    crop = tighten(crop_bytes(sid), crop_box)
+    # A public traffic camera's full-size crop of the same rectangle is held in
+    # memory until this moment (fullhold.py); the reviewer's trim is fractions of
+    # the picture, so it lands on the same part of the vehicle. A reported item
+    # is already published and never uses it.
+    node_id = str((row or {}).get("node_id") or "")
+    full = None if meta.get("reported") else fullhold.get(sid, node_id)
+    crop = tighten(full or crop_bytes(sid), crop_box)
 
     db.promote_sighting(sid, vclass, _score(meta, row), why)
-    attach_confirmed_photo(sid, row, crop,
+    name = attach_confirmed_photo(sid, row, crop,
                            ts=meta.get("ts"),
                            node_name=meta.get("node_name") or "a camera",
                            vclass=vclass,
@@ -897,6 +904,9 @@ def _publish(sid: int, reviewer: dict, force_vclass: Optional[str] = None,
                            # suppressed on the same condition, and only one was.
                            stamp=not meta.get("reported"),
                            isolate=not meta.get("reported"))
+    if full and name:
+        db.mark_fullres(sid, name)
+    fullhold.drop(sid, node_id)
     _delete_pen(sid)
 
 

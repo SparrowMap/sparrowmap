@@ -4425,10 +4425,18 @@ class Handler(BaseHTTPRequestHandler):
                 # The camera that took it is the only device that ever had the
                 # original, so it has to be asked, and this beat is already
                 # going back to exactly that device every few seconds.
-                want = []
+                want, keep = [], None
                 try:
                     want = db.wants_fullres(nd["id"])
+                    # Same `held`/`keep` answer the phones get on /parked: the
+                    # camera names the crops it holds, the hub says which are
+                    # wanted and which are still undecided.
+                    if b.get("held"):
+                        want += [i for i in db.wants_fullres_among(nd["id"], b["held"])
+                                 if i not in want]
+                        keep = review_api.fullres_keep(nd["id"], b["held"])
                 except Exception as exc:
+                    keep = None
                     print(f"[beat] wants_fullres failed for {nd['id']}: {exc}")
                 # `last_seen` (10-27): a phone that beats but has not got a vehicle
                 # onto the map for days is a stall its owner can usually fix (a lens
@@ -4437,7 +4445,8 @@ class Handler(BaseHTTPRequestHandler):
                 # nothing arriving; the camera app now says so on its own screen.
                 return self._json({"ok": True, "posting": True, "ts": now(),
                                    "want_full": want, "app_v": _app_version(),
-                                   "last_seen": nd.get("last_seen")})
+                                   "last_seen": nd.get("last_seen"),
+                                   **({} if keep is None else {"keep": keep})})
 
             if p == "/api/signals":
                 # 🚨 AN OUTSIDE SENSOR NETWORK REPORTING WHAT A VEHICLE
