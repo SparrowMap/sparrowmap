@@ -90,7 +90,9 @@ DATA = REPO / "data" / "reid"
 #   r14-near     a solid 4-5 digit number links cameras within 50 miles without
 #                an agency word; the reason lists the marks that agreed. A
 #                camera's burned-in date (14/11 read as "1411") is not a number.
-REV = "r14-near"
+#   r15-three    a number with two zeros counts after all when three places near
+#                each other each read it almost perfectly (Austin unit 5000).
+REV = "r15-three"
 
 # A number joins sightings from DIFFERENT visits (another camera, or later than
 # VISIT_GAP_S) only when the read is trustworthy. Checked by eye 2026-12-22: the
@@ -385,7 +387,28 @@ def is_phone_number(n: str, lat, lon) -> bool:
 
 def joins_visits(n: str, score: float) -> bool:
     """Is this read good enough to say two separate visits were one car?"""
-    return score >= MIN_VISIT_TEXT and n.count("0") < 2
+    if n.count("0") >= 2:
+        return n in THREE_PLACES and score >= SURE_TEXT
+    return score >= MIN_VISIT_TEXT
+
+
+#: Two-zero numbers this run may trust, filled by main(). One wrong read is
+#: common ("1000" came from 1060 and 1086); the same wrong read at 0.97+ in
+#: three places within MAX_KM has never been seen.
+THREE_PLACES: set[str] = set()
+SURE_TEXT = 0.97
+
+
+def three_places(feats: list, marks: dict) -> set[str]:
+    """Two-zero numbers read at SURE_TEXT in three places near each other.
+    Places, not cameras: some cameras are listed twice by two agencies."""
+    seen = defaultdict(set)
+    for f in feats:
+        u = marks[f["id"]]["unit"]
+        if u and len(u[0]) >= 4 and u[0].count("0") >= 2 and u[1] >= SURE_TEXT:
+            seen[u[0]].add((round(f["lat"], 2), round(f["lon"], 2)))
+    return {n for n, at in seen.items()
+            if any(sum(km(a, b) <= MAX_KM for b in at) >= 3 for a in at)}
 
 
 def km(a, b) -> float:
@@ -566,6 +589,9 @@ def main() -> None:
 
     # ---- per-sighting markings -------------------------------------------
     marks = {f["id"]: marking_of(f, ocr.get(str(f["id"]), [])) for f in feats}
+    THREE_PLACES.update(three_places(feats, marks))
+    if THREE_PLACES:                 # the wording depends on it too
+        marks = {f["id"]: marking_of(f, ocr.get(str(f["id"]), [])) for f in feats}
 
 
     dsu = DSU()

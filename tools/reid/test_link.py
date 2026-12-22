@@ -175,6 +175,11 @@ def main() -> int:
     assert not link.agencies_clash(car([mid("STATE POLICE")])[1], car([mid("POLICE")])[1])
     rows = [a, near, sher]
     assert [len(g) for g in link.number_groups([r[0] for r in rows], {r[0]["id"]: r[1] for r in rows})] == [2, 1]
+    # Rule r15: a two-zero number needs three places that read it almost perfectly
+    five = [car([mid("5000", 0.98)], 30.27 + k * 0.02) for k in range(3)]
+    sure = lambda c: link.three_places([x[0] for x in c], {x[0]["id"]: x[1] for x in c})  # noqa: E731
+    assert sure(five) == {"5000"} and not sure(five[:2]) and not sure(five[:2] + [five[0]])
+    assert not sure(five[:2] + [car([mid("5000", 0.9)], 30.4)]) and not sure(five[:2] + [car([mid("5000", 1.0)], 40.0)])
     # 14/11 burned into the bottom of a frame on 14 November is a date
     nov14 = 1794684370
     assert car([["1411", 0.9, [100, 165, 180, 190]]], ts=nov14)[1]["unit"] is None
