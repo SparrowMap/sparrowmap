@@ -668,6 +668,29 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
             "undecodable": undecodable, "repeats": repeats, "box": res}
 
 
+def new_code() -> bool:
+    """True once a newer COMMITTED copy of our own code is on disk.
+
+    This loop runs elevated under its task, so a deploy can neither see nor
+    restart it: one copy ran week-old code on 12-21. It now leaves by itself
+    between two pulls and the 5-minute watchdog starts it on the new code.
+    Uncommitted or minutes-old edits are never picked up."""
+    root = Path(__file__).resolve().parent.parent
+    mine = ["detect/box_puller.py", "detect/vehicle_id.py", "detect/head.py"]
+    try:
+        newest = max((root / f).stat().st_mtime for f in mine)
+        if newest <= _BORN or time.time() - newest < 120:
+            return False
+        return subprocess.run(["git", "diff", "--quiet", "HEAD", "--", *mine],
+                              cwd=root, timeout=60,
+                              creationflags=_NO_WINDOW).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+_BORN = time.time()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--box", default=None,
@@ -865,6 +888,10 @@ def main() -> None:
             # --idle-max, and snap back to the fast rate the instant a crop
             # lands. Idle connections drop several-fold; a live drive is
             # untouched (its first crop waits at most --idle-max, then fast).
+            if args.singleton and new_code():
+                print("newer code is committed; leaving so the watchdog starts it",
+                      flush=True)
+                return
             wait = min(args.idle_max, args.interval * (2 ** min(idle, 6)))
             time.sleep(wait)
     else:
