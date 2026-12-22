@@ -193,6 +193,36 @@ def listing(day: str) -> list:
     return _listing[day]
 
 
+_ids: dict = {}
+
+
+def id_of(day: str, stem: str) -> int | None:
+    if stem not in _ids:
+        try:
+            _ids[stem] = json.loads((BANK / f"remote_{day}" / f"{stem}.json").read_text(encoding="utf-8")
+                                    ).get("sighting_id")
+        except Exception:
+            _ids[stem] = None
+    return _ids[stem]
+
+
+def in_window(sid: int, day: str, window: list) -> Path | None:
+    """The card of this sighting. One pull writes its cards in a few runs of rising ids, so read every 8th card
+    and then only the stretches that can hold this id: between a smaller and a larger one, or where a new run
+    starts. ~50 small reads (shared with the next card of the same pull) instead of up to 400, which took
+    a minute per card on the busy disk (12-22)."""
+    step = max(8, int(len(window) ** 0.5 * 0.6))
+    marks = [(i, id_of(day, window[i][1])) for i in range(0, len(window), step)]
+    marks = [(-1, None)] + [m for m in marks if m[1]] + [(len(window), None)]
+    for (i, a), (j, b) in zip(marks, marks[1:]):
+        if a and b and a <= b and not a <= sid <= b:
+            continue
+        for k in range(max(0, i - 1), min(len(window), j + 2)):
+            if id_of(day, window[k][1]) == sid:
+                return BANK / f"remote_{day}" / f"{window[k][1]}.json"
+    return None
+
+
 def locate(sid: int, info: tuple, ts: float) -> Path | None:
     hms, prev, k, n = info
     base = datetime.fromtimestamp(ts)
@@ -211,17 +241,9 @@ def locate(sid: int, info: tuple, ts: float) -> Path | None:
         window = rows[lo:hi]
         if not window:
             continue
-        # The k-th printed crop is roughly the k-th written; repeats from the
-        # bank's de-dup shift it a little, so look outwards from k.
-        guess = min(len(window) - 1, int(k * len(window) / max(1, n)))
-        order = sorted(range(len(window)), key=lambda i: abs(i - guess))[:400]
-        for i in order:
-            p = BANK / f"remote_{day.isoformat()}" / f"{window[i][1]}.json"
-            try:
-                if json.loads(p.read_text(encoding="utf-8")).get("sighting_id") == sid:
-                    return p
-            except Exception:
-                continue
+        hit = in_window(sid, day.isoformat(), window)
+        if hit:
+            return hit
     return None
 
 
