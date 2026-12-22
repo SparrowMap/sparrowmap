@@ -709,8 +709,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   file_key 37, embed_only 41, embed_dir 90, _flush 147, main 159
 - **fit.py** (147 lines): Train the classifier head, and report the numbers that actually decide.
   load_public 44, load_local 55, pr_curve 78, main 91
-- **fit_local.py** (782 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
-  _trainable 184, _labelled_paths 233, load 252, pass_groups 342, pr 370, live_cutoff 380, fit_scores 388, pen_holdout 398, main 417, recall_at 562
+- **fit_local.py** (823 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
+  _trainable 184, _labelled_paths 233, _sidecars 261, one 270, load 293, pass_groups 381, pr 409, live_cutoff 419, fit_scores 427, pen_holdout 437, main 456, recall_at 603
 - **fit_review_bot.py** (384 lines): Fit the review bot's pen model from its own memory, and measure it on a later slice of the pen.
   load_rows 52, fit 65, predict 83, oof 92, pick_bar 100, category_vectors 109, save 157, replay 168, confusion 235, main 264
 - **ingest_scraped.py** (184 lines): Turn scraped agency photographs into crops a human can label.
