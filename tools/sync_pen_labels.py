@@ -153,6 +153,7 @@ def parse_log(want: set, since: float = 0.0) -> dict:
 
 _listing: dict = {}
 LISTINGS = BANK.parent / "bank_listings"
+NOT_FOUND = LISTINGS / "not_found.json"
 _until = float("inf")         # when the folder search must stop, also halfway a listing
 
 
@@ -272,9 +273,14 @@ def main() -> None:
         notes = json.loads(CROP_FILES.read_text(encoding="utf-8"))
     except FileNotFoundError:
         notes = {}
+    # A card searched for once and not there is not searched for again: 2,400 of them cost an hour a night (12-22).
+    try:
+        gone = set(json.loads(NOT_FOUND.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        gone = set()
     # The cheap ones first, then the rest newest first, so a time limit drops the oldest.
     easy = {s for s in verdicts if str(s) in cache or str(s) in notes}
-    rest = set(verdicts) - easy if args.search_minutes > 0 else set()
+    rest = {s for s in set(verdicts) - easy if str(s) not in gone} if args.search_minutes > 0 else set()
     found = parse_log(rest, since) if rest else {}
     print(f"{len(easy):,} have a known file; {len(found):,} more appear in the puller log "
           f"({time.time() - t0:.0f}s)", flush=True)
@@ -287,6 +293,10 @@ def main() -> None:
             tmp = CACHE.with_suffix(".tmp")
             tmp.write_text(json.dumps(cache), encoding="utf-8")
             os.replace(tmp, CACHE)
+            LISTINGS.mkdir(parents=True, exist_ok=True)
+            tmp = NOT_FOUND.with_suffix(".tmp")
+            tmp.write_text(json.dumps(sorted(gone)), encoding="utf-8")
+            os.replace(tmp, NOT_FOUND)
 
     applied = same = missing = conflict = late = 0
     for n, sid in enumerate(todo):
@@ -313,6 +323,8 @@ def main() -> None:
                 cache[str(sid)] = f"{jf.parent.name}/{jf.name}"
         if not jf:
             missing += 1
+            if sid in found and time.time() - verdicts[sid][2] > 2 * 86400:    # its day folders are complete
+                gone.add(str(sid))
             continue
         action, actor, vts = verdicts[sid]
         want = VERDICT_LABEL[action]
