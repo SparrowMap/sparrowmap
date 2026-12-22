@@ -284,6 +284,46 @@ class BoxUnreachable(RuntimeError):
     """
 
 
+# Runs on the box: prints the files of this cycle, contributors' crops first and
+# then the oldest fleet crops up to the cap. No quotes of the ' kind in here, the
+# whole program travels inside one pair of them.
+_PICK = """
+import json, os, sys
+root, cap = sys.argv[1], int(sys.argv[2])
+names = set(os.listdir(root))
+first, fleet = [], []
+for n in names:
+    if not n.endswith(".json"):
+        continue
+    stem = n[:-5]
+    if stem + ".jpg" not in names:
+        continue
+    try:
+        with open(os.path.join(root, n), encoding="utf-8") as fh:
+            m = json.load(fh)
+        mine = bool(m.get("live") or m.get("contributor"))
+    except Exception:
+        mine = False
+    (first if mine else fleet).append(stem)
+fleet.sort(key=lambda x: (len(x), x))
+for stem in first + (fleet[:cap] if cap else fleet):
+    print(stem + ".jpg")
+    print(stem + ".json")
+"""
+
+
+def _remote_tar(args) -> str:
+    """The command that streams this cycle's crops, not the whole inbox.
+
+    12-22: every cycle used to unpack the WHOLE inbox to score 1,200 of it. At
+    12,000 waiting crops the unpacking passed its 60 s limit, so nothing was
+    scored, so the inbox only grew and no later try could succeed either.
+    """
+    cap = args.limit or getattr(args, "fleet_chunk", 0)
+    return (f"python3 -c '{_PICK}' {args.remote} {int(cap)} 2>/dev/null | "
+            f"tar -C {args.remote} --ignore-failed-read -cf - -T - 2>/dev/null || true")
+
+
 def pull(args) -> tuple[Path, bool]:
     """Return (dir holding the crops, is_local).
 
@@ -312,7 +352,7 @@ def pull(args) -> tuple[Path, bool]:
         proc = subprocess.run(
             ["ssh", "-i", args.key, "-o", "ConnectTimeout=15", "-o", "BatchMode=yes",
              "-o", "StrictHostKeyChecking=accept-new", args.box,
-             f"tar -C {args.remote} -cf - . 2>/dev/null || true"],
+             _remote_tar(args)],
             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120,
             creationflags=_NO_WINDOW)
     except subprocess.TimeoutExpired:
@@ -335,7 +375,7 @@ def pull(args) -> tuple[Path, bool]:
     tmp = Path(tempfile.mkdtemp(prefix="box_inbox_"))
     try:
         subprocess.run(["tar", "-C", str(tmp), "-xf", "-"],
-                       input=proc.stdout, capture_output=True, timeout=60,
+                       input=proc.stdout, capture_output=True, timeout=180,
                        check=True, creationflags=_NO_WINDOW)
     except Exception as exc:                                  # noqa: BLE001
         shutil.rmtree(tmp, ignore_errors=True)
