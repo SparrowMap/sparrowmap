@@ -27,7 +27,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (328 code files; 0 without a purpose line)
+## Files (330 code files; 0 without a purpose line)
 
 
 ### ./
@@ -114,6 +114,10 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   class _StillFile 57, __init__ 67, _stat 74, isOpened 81, read 84, release 98, class FrameGrabber 102, __init__ 110, _open 132, start 154, stop 169, __enter__ 174, __exit__ 177, _run 181, latest 214, age 237, report 242
 - **head.py** (193 lines): The trained head, at inference time.
   _stale 65, _fresh 93, _load 107, available 142, status 150, score 158, threshold 189
+- **lifelog.py** (71 lines): Write down why a long-running program ended: logs/<name>.life.log gets one line per start and per end.
+  _gpu 25, run 37, say 48
+- **memguard.py** (76 lines): Wait for free memory before loading something big, so one more program cannot run this PC out of memory.
+  class _Status 25, free 31, room 42, wait 47, load 65
 - **no_pyarrow.py** (17 lines): Import this first to keep pyarrow out of the process: arrow.dll crashes it (0xc0000005) and nothing here needs it.
   class _NoPyarrow 9, find_spec 10
 - **pipeline.py** (819 lines): SparrowMap - the real detection pipeline.
@@ -503,8 +507,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 26
 - **news_feed.py** (44 lines): Build public/news_cams.json: the PUBLIC traffic cameras the SparrowMap News live view (/news) cycles.
   get 17, km 18, main 20, ok 29
-- **nightly_head.py** (118 lines): Nightly retrain of the police head from the review pen's verdicts (his yes, 12-12).
-  step 38, draws 52, main 74
+- **nightly_head.py** (120 lines): Nightly retrain of the police head from the review pen's verdicts (his yes, 12-12).
+  step 39, draws 53, main 75
 - **orbit_watch.py** (245 lines): Find aircraft that are CIRCLING, not passing through.
   hav 68, bearing 77, turn_total 85, analyse 103, poll 130, load 138, save 145, gov_registry 150, main 160
 - **ov_local.py** (48 lines): Open the officer review surface on this machine.
@@ -583,8 +587,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 41
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (375 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 67, ssh 75, read_box 84, fetch_crops 105, note_files 120, acts_on 144, standing_send 149, his_game_running 162, one_pass 170, report 296, main 314
+- **review_bot.py** (377 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 68, ssh 76, read_box 85, fetch_crops 106, note_files 121, acts_on 145, standing_send 150, his_game_running 163, one_pass 171, report 297, main 315
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -709,10 +713,10 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   file_key 37, embed_only 41, embed_dir 90, _flush 147, main 159
 - **fit.py** (147 lines): Train the classifier head, and report the numbers that actually decide.
   load_public 44, load_local 55, pr_curve 78, main 91
-- **fit_local.py** (823 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
-  _trainable 184, _labelled_paths 233, _sidecars 261, one 270, load 293, pass_groups 381, pr 409, live_cutoff 419, fit_scores 427, pen_holdout 437, main 456, recall_at 603
-- **fit_review_bot.py** (384 lines): Fit the review bot's pen model from its own memory, and measure it on a later slice of the pen.
-  load_rows 52, fit 65, predict 83, oof 92, pick_bar 100, category_vectors 109, save 157, replay 168, confusion 235, main 264
+- **fit_local.py** (826 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
+  _trainable 185, _labelled_paths 234, _sidecars 262, one 271, load 294, pass_groups 382, pr 410, live_cutoff 420, fit_scores 428, pen_holdout 438, main 457, recall_at 606
+- **fit_review_bot.py** (387 lines): Fit the review bot's pen model from its own memory, and measure it on a later slice of the pen.
+  load_rows 53, fit 66, predict 84, oof 93, pick_bar 101, category_vectors 110, save 158, replay 169, confusion 236, main 265
 - **ingest_scraped.py** (184 lines): Turn scraped agency photographs into crops a human can label.
   year_in 76, crops_from 82, main 102
 - **prepare.py** (239 lines): Turn public police-vehicle photos into something a porch camera would produce.
