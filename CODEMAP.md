@@ -94,8 +94,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **__init__.py** (1 lines): detect: the on-box vehicle detector package (see detect/*.py).
 - **bank.py** (415 lines): Keep every vehicle the node sees, so the system can eventually LEARN.
   _day_dir 59, bank_remote 65, bank_pass 105, _day_dirs 216, _find_sidecar 229, note_not_posted 253, link_sighting 287, sidecar 306, sighting_index 324, find_by_sighting 357, label_by_sighting 362, usage 382, prune 397
-- **box_puller.py** (906 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
-  _is_his_game 90, his_game_running 102, class _GameGate 122, __init__ 126, running 130, wait_while_game 140, draw_p 211, _remember 250, _recall 263, class BoxUnreachable 277, pull 287, apply_verdict 351, run_once 382, _run_once 408, _rank 435, new_code 671, main 694, report 827
+- **box_puller.py** (946 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
+  _is_his_game 90, his_game_running 102, class _GameGate 122, __init__ 126, running 130, wait_while_game 140, draw_p 211, _remember 250, _recall 263, class BoxUnreachable 277, _remote_tar 315, pull 327, apply_verdict 391, run_once 422, _run_once 448, _rank 475, new_code 711, main 734, report 867
 - **calib.py** (304 lines): Turn a camera's own road markings into a ruler, and a track into a speed.
   class Calibration 77, metres 92, project 98, usable 102, _fit_projective 106, _solve3 121, fit 138, _walk 184, speed 227
 - **calibrate.py** (177 lines): Measure the visual signals against locally labelled frames.
