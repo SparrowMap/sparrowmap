@@ -376,7 +376,49 @@ def load() -> tuple[np.ndarray, np.ndarray, np.ndarray, list]:
                      "ts": float(d.get("ts") or 0.0),
                      "labelled_at": float(d.get("labelled_at") or 0.0),
                      "node": d.get("node_id") or ""})
+    for vec, lab, row in _pen_memory():
+        if _CUTOFF and row["labelled_at"] > _CUTOFF:
+            continue
+        X.append(vec if _WITH_CLIP else vec[:-len(CLIP_CLASSES) - 2])
+        y.append(lab)
+        src.append("pen")
+        meta.append(row)
     return np.array(X), np.array(y), np.array(src), meta
+
+
+MEMORY_SINCE = 1797051600     # 2026-12-12: from here on tools/sync_pen_labels.py finds no files of judged cards
+
+
+def _pen_memory():
+    """Judged pen cards whose picture was never found in the bank, from the review bot's memory.
+
+    The bot keeps the CLIP vector and scores of every card it saw (detect/review_bot.py features():
+    the same row as here plus the head's own score, which is left off), so the verdict can train the
+    head without the picture. 2,400 verdicts reached nobody between 12-12 and 12-22.
+    """
+    import sqlite3
+    path = DATA / "review_bot" / "memory.db"
+    if not path.exists():
+        return
+    try:
+        have = set(json.loads((BANK / "pen_sync_found.json").read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        have = set()
+    con = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=60)
+    rows = con.execute("SELECT sid, node, ts, x, human, human_at FROM items WHERE human IN ('cop', 'not') "
+                       "AND x IS NOT NULL AND human_at >= ?", (MEMORY_SINCE,)).fetchall()
+    con.close()
+    n = 0
+    for sid, node, ts, x, human, at in rows:
+        if str(sid) in have:                     # its file carries the label
+            continue
+        vec = np.frombuffer(x, dtype=np.float16).astype(np.float32)[:-1]
+        scores = vec[-len(CLIP_CLASSES) - 2:-2]
+        n += 1
+        yield vec, int(human == "cop"), {
+            "rel": f"memory/{sid}", "clip_conf": float(vec[-2]), "clip_class": CLIP_CLASSES[int(scores.argmax())],
+            "clip_margin": float(vec[-1]), "ts": float(ts or 0), "labelled_at": float(at or 0), "node": node or ""}
+    print(f"  {n} judged pen cards from the review bot's memory", flush=True)
 
 
 def pass_groups(meta: list) -> np.ndarray:
