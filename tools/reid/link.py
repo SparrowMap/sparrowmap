@@ -90,9 +90,9 @@ DATA = REPO / "data" / "reid"
 #   r14-near     a solid 4-5 digit number links cameras within 50 miles without
 #                an agency word; the reason lists the marks that agreed. A
 #                camera's burned-in date (14/11 read as "1411") is not a number.
-#   r15-three    a number with two zeros counts after all when three places near
-#                each other each read it almost perfectly (Austin unit 5000).
-REV = "r15-three"
+#   r15-big      a number with two zeros counts when its digits are big (roof
+#                size). A camera listed twice is counted as one camera.
+REV = "r15-big"
 
 # A number joins sightings from DIFFERENT visits (another camera, or later than
 # VISIT_GAP_S) only when the read is trustworthy. Checked by eye 2026-12-22: the
@@ -307,10 +307,13 @@ def city_of(items: list, place: str | None = None,
 #: than a department, so this is exactly the reading the markings row exists to
 #: carry - and 12020 is a real number on a real car, not a guess.
 MAX_UNIT_DIGITS = 5
+BIG_DIGITS_PX = 22
+#: Photos whose number is the camera's own caption, seen by eye (sighting ids).
+CAPTION_NUMBER = {35767295}
 
 
 def units_of(items: list, size=None) -> list[tuple[str, float]]:
-    out = []
+    out, zeros = [], []
     w, h = (size or (0, 0))
     for txt, sc, box in items:
         if sc < MIN_TEXT or len(re.findall(r"\d", txt)) > MAX_UNIT_DIGITS:
@@ -366,8 +369,19 @@ def units_of(items: list, size=None) -> list[tuple[str, float]]:
             # and the recogniser is sure; "28" inside a longer read is a fragment.
             if len(n) == 2 and not (txt.strip() == n and sc >= 0.9):
                 continue
+            # Small zeros are guesses (6, 8, 9 and 2 look the same): keep the read
+            # but mark it shaky. Checked by eye 2026-12-22 on every such read:
+            # right at 25+ px tall, wrong ones all 14 px or less.
+            # "00..." is 900 or 600 on a roof seen upside down.
+            if n.count("0") >= 2 and (box[3] - box[1] < BIG_DIGITS_PX or sc < 0.97 or n[:2] == "00"):
+                if sc >= 0.97:
+                    zeros.append(n)
+                sc = min(sc, MIN_VISIT_TEXT - 0.01)
             out.append((n, sc))
-    return out
+    # The roof says 5920, the tail clearly 5020: one is misread, so trust neither.
+    return [(n, min(sc, MIN_VISIT_TEXT - 0.01) if any(
+        len(z) == len(n) and sum(a != b for a, b in zip(z, n)) == 1 for z in zeros) else sc)
+        for n, sc in out]
 
 
 def is_phone_number(n: str, lat, lon) -> bool:
@@ -387,28 +401,7 @@ def is_phone_number(n: str, lat, lon) -> bool:
 
 def joins_visits(n: str, score: float) -> bool:
     """Is this read good enough to say two separate visits were one car?"""
-    if n.count("0") >= 2:
-        return n in THREE_PLACES and score >= SURE_TEXT
-    return score >= MIN_VISIT_TEXT
-
-
-#: Two-zero numbers this run may trust, filled by main(). One wrong read is
-#: common ("1000" came from 1060 and 1086); the same wrong read at 0.97+ in
-#: three places within MAX_KM has never been seen.
-THREE_PLACES: set[str] = set()
-SURE_TEXT = 0.97
-
-
-def three_places(feats: list, marks: dict) -> set[str]:
-    """Two-zero numbers read at SURE_TEXT in three places near each other.
-    Places, not cameras: some cameras are listed twice by two agencies."""
-    seen = defaultdict(set)
-    for f in feats:
-        u = marks[f["id"]]["unit"]
-        if u and len(u[0]) >= 4 and u[0].count("0") >= 2 and u[1] >= SURE_TEXT:
-            seen[u[0]].add((round(f["lat"], 2), round(f["lon"], 2)))
-    return {n for n, at in seen.items()
-            if any(sum(km(a, b) <= MAX_KM for b in at) >= 3 for a in at)}
+    return score >= MIN_VISIT_TEXT      # units_of() already lowered small two-zero reads
 
 
 def km(a, b) -> float:
@@ -470,7 +463,10 @@ def number_groups(rows: list, marks: dict) -> list[list]:
 
 def group_reason(n: str, group: list, marks: dict) -> str:
     """The marks that agree, in words a reader can check on the photos."""
-    cams = {f["node_id"]: f for f in group}
+    cams = {}
+    for f in group:             # two agencies can list one camera twice: count the spot once
+        if not any(km((f["lat"], f["lon"]), (c["lat"], c["lon"])) < 0.1 for c in cams.values()):
+            cams[f["node_id"]] = f
     out = [f"the same number {n} is read on all {len(group)} photos" if len(group) > 2
            else f"the same number {n} is read on both photos"]
     if len(cams) > 1:
@@ -564,6 +560,8 @@ def marking_of(f: dict, items: list) -> dict:
     # The photograph is on the row either way, so a reader can check it.
     # A shaky read names the wrong car (5061 published as "unit 5001"), so it is
     # kept for same-visit linking below but never printed.
+    if f.get("id") in CAPTION_NUMBER:
+        unit = None
     if unit and joins_visits(*unit):
         parts.append(f"unit {unit[0]}" if agency else f"number {unit[0]}")
     # Colours only ride along with something READ. On their own they are a
@@ -589,9 +587,6 @@ def main() -> None:
 
     # ---- per-sighting markings -------------------------------------------
     marks = {f["id"]: marking_of(f, ocr.get(str(f["id"]), [])) for f in feats}
-    THREE_PLACES.update(three_places(feats, marks))
-    if THREE_PLACES:                 # the wording depends on it too
-        marks = {f["id"]: marking_of(f, ocr.get(str(f["id"]), [])) for f in feats}
 
 
     dsu = DSU()

@@ -148,7 +148,12 @@ def main() -> int:
         "a roof number inside the crop is not a caption")
     # Numbers read by eye 2026-12-22: these reads were false trails.
     for n, sc in (("5001", 0.79), ("1002", 1.0), ("0140", 0.98), ("1000", 1.0), ("151", 0.76)):
-        assert not link.joins_visits(n, sc), f"{n} must not join separate visits"
+        assert not link.joins_visits(*link.units_of([[n, sc, [40, 80, 90, 94]]], (H, H))[0]), f"{n} must not join separate visits"
+    assert not link.joins_visits(*link.units_of([["006", 1.0, [59, 43, 109, 81]]], (H, H))[0])     # 900 upside down
+    two = [["5920", 0.88, [55, 50, 110, 72]], ["5020", 0.997, [78, 122, 99, 133]]]
+    assert not any(link.joins_visits(*u) for u in link.units_of(two, (H, H)))
+    # ...but roof-size digits are read right, zeros and all
+    assert link.joins_visits(*link.units_of([["5000", 1.0, [40, 80, 90, 109]]], (H, H))[0])
     for n, sc in (("3856", 0.92), ("5032", 0.89), ("104", 0.85), ("8705", 1.0)):
         assert link.joins_visits(n, sc), f"{n} is a good read"
     assert link.is_phone_number("0112", 65.0, 25.5) and link.is_phone_number("280", 40.4, -3.7)
@@ -175,11 +180,6 @@ def main() -> int:
     assert not link.agencies_clash(car([mid("STATE POLICE")])[1], car([mid("POLICE")])[1])
     rows = [a, near, sher]
     assert [len(g) for g in link.number_groups([r[0] for r in rows], {r[0]["id"]: r[1] for r in rows})] == [2, 1]
-    # Rule r15: a two-zero number needs three places that read it almost perfectly
-    five = [car([mid("5000", 0.98)], 30.27 + k * 0.02) for k in range(3)]
-    sure = lambda c: link.three_places([x[0] for x in c], {x[0]["id"]: x[1] for x in c})  # noqa: E731
-    assert sure(five) == {"5000"} and not sure(five[:2]) and not sure(five[:2] + [five[0]])
-    assert not sure(five[:2] + [car([mid("5000", 0.9)], 30.4)]) and not sure(five[:2] + [car([mid("5000", 1.0)], 40.0)])
     # 14/11 burned into the bottom of a frame on 14 November is a date
     nov14 = 1794684370
     assert car([["1411", 0.9, [100, 165, 180, 190]]], ts=nov14)[1]["unit"] is None
