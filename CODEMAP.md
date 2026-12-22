@@ -560,8 +560,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 39
 - **fast.py** (216 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
   log 63, ssh 67, scp 73, game_running 78, lock 84, one_pass 109, main 168
-- **link.py** (718 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
-  clean 134, _word_match 138, _phrase_match 163, agency_of 179, city_of 249, units_of 310, is_phone_number 371, joins_visits 386, km 391, region_of 397, agencies_clash 409, _town 417, same_car 421, number_groups 431, group_reason 448, is_burned_date 473, class DSU 486, __init__ 487, find 488, union 493, marking_of 496, main 557
+- **link.py** (744 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
+  clean 136, _word_match 140, _phrase_match 165, agency_of 181, city_of 251, units_of 312, is_phone_number 373, joins_visits 388, three_places 402, km 414, region_of 420, agencies_clash 432, _town 440, same_car 444, number_groups 454, group_reason 471, is_burned_date 496, class DSU 509, __init__ 510, find 511, union 516, marking_of 519, main 580
 - **ocr.py** (146 lines): Read the text painted on each published patrol-car crop (PaddleOCR).
   make_reader 52, crop_path 64, read_crop 72, main 92
 - **ocr_sweep.py** (65 lines): Measure which OCR settings actually read the number off a patrol car.
@@ -570,7 +570,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _load 55, _save 66, near 74, known 109, stats 114
 - **run.py** (141 lines): The whole re-id pipeline, one command, safe to run on a timer.
   sh 41, ssh 46, refresh_fulls 50, main 77
-- **test_link.py** (188 lines): The trail rules, as cases a reader can check against a photograph.
+- **test_link.py** (193 lines): The trail rules, as cases a reader can check against a photograph.
   mid 20, edge 25, roof 35, main 88, car 165
 - **warm_places.py** (67 lines): Fill the place cache for sightings whose camera has no town of its own.
   main 31
