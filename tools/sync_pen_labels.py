@@ -34,6 +34,7 @@ import argparse
 import bisect
 import json
 import os
+import pickle
 import re
 import subprocess
 import sys
@@ -154,6 +155,7 @@ def parse_log(want: set, since: float = 0.0) -> dict:
 
 
 _listing: dict = {}
+LISTINGS = BANK.parent / "bank_listings"
 _until = float("inf")         # when the folder search must stop, also halfway a listing
 
 
@@ -162,9 +164,14 @@ class OutOfTime(Exception):
 
 
 def listing(day: str) -> list:
-    """[(mtime, stem)] for one day folder, sorted. One scandir, no opens."""
+    """[(mtime, stem)] for one day folder, sorted. One scandir, no opens; a finished day is kept on file,
+    because one folder (278,000 cards) took 31 minutes to list on 12-22 and is never added to again."""
+    kept = LISTINGS / f"{day}.pickle"
+    if day not in _listing and kept.exists():
+        _listing[day] = pickle.loads(kept.read_bytes())
     if day not in _listing:
         rows = []
+        over = day < datetime.now().date().isoformat()
         d = BANK / f"remote_{day}"
         try:
             with os.scandir(d) as it:
@@ -177,6 +184,11 @@ def listing(day: str) -> list:
             pass
         rows.sort()
         _listing[day] = rows
+        if over and rows:
+            LISTINGS.mkdir(parents=True, exist_ok=True)
+            tmp = kept.with_suffix(".tmp")
+            tmp.write_bytes(pickle.dumps(rows))
+            os.replace(tmp, kept)
         print(f"  listed remote_{day}: {len(rows):,} sidecars", flush=True)
     return _listing[day]
 
