@@ -230,8 +230,8 @@ CLIP_CLASSES = ("police", "emergency", "gov_dot", "fleet", "civilian")
 _WITH_CLIP = os.environ.get("SPARROW_NO_CLIP_FEATURES") != "1"
 
 
-def _labelled_paths() -> list:
-    """Image paths of every crop that carries a usable label.
+def _labelled_paths() -> dict:
+    """{image path: (label, labelled_at)} of every crop that carries a usable label.
 
     🚨 EMBED ONLY THESE, NOT THE WHOLE BANK. embed_dir used to walk all 655k
     crops and embed every unlabelled one - hours on the GPU, and it deadlocked
@@ -242,27 +242,66 @@ def _labelled_paths() -> list:
     db = bank_index.read()
     try:
         rows = db.execute(
-            "SELECT day, stem FROM crops WHERE label IN "
+            "SELECT day, stem, label, labelled_at FROM crops WHERE label IN "
             "('police','gov','civilian','fleet')").fetchall()
     finally:
         db.close()
-    return [BANK / r["day"] / f"{r['stem']}.jpg" for r in rows]
+    return {BANK / r["day"] / f"{r['stem']}.jpg": [r["label"], r["labelled_at"]] for r in rows}
+
+
+# What load() uses of a sidecar, remembered between runs. Reading 24k little files cost over an
+# hour a night on the busy disk (12-21) and nearly none of them change: every label write goes
+# through bank_index.update_one, so a row whose label AND labelled_at match is the same sidecar.
+SIDECARS = DATA / "embeddings" / "labelled_sidecars.json"
+_FIELDS = ("label", "labelled_at", "label_vocab", "labelled_from", "sampling", "source",
+           "draw_p", "ts", "node_id")
+_CLIP_FIELDS = ("vclass", "conf", "margin", "scores")
+
+
+def _sidecars(rels: list, stamps: dict) -> dict:
+    """{rel: sidecar fields}; only new or changed ones touch the disk."""
+    try:
+        old = json.loads(SIDECARS.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        old = {}
+    out = {rel: old[rel] for rel in rels if rel in old and old[rel][0] == stamps[rel]}
+    todo = sorted(rel for rel in rels if rel not in out)
+
+    def one(rel):
+        try:
+            d = json.loads((BANK / rel).with_suffix(".json").read_text(encoding="utf-8"))
+        except Exception:
+            return rel, None             # pruned or torn: not a training row
+        small = {k: d[k] for k in _FIELDS if k in d}
+        small["clip"] = {k: v for k, v in (d.get("clip") or {}).items() if k in _CLIP_FIELDS}
+        return rel, small
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(16) as pool:     # the disk serves queued small reads faster
+        for i in range(0, len(todo), 2000):
+            for rel, small in pool.map(one, todo[i:i + 2000]):
+                if small is not None:
+                    out[rel] = [stamps[rel], small]
+            tmp = SIDECARS.with_suffix(".tmp")      # saved as it goes: a stopped run loses little
+            tmp.write_text(json.dumps(out), encoding="utf-8")
+            os.replace(tmp, SIDECARS)
+            print(f"  sidecars {min(i + 2000, len(todo))}/{len(todo)}", flush=True)
+    print(f"  {len(out)} labels, {len(todo)} read from disk", flush=True)
+    return {rel: v[1] for rel, v in out.items()}
 
 
 def load() -> tuple[np.ndarray, np.ndarray, np.ndarray, list]:
     """Embeddings, labels, and which distribution each row came from."""
     from train.embed import embed_dir
-    e = embed_dir(BANK, only=_labelled_paths())
+    labelled = _labelled_paths()
+    e = embed_dir(BANK, only=labelled)
     by_rel = {rel: vec for vec, rel in zip(e["vecs"], e["paths"])}
 
+    sidecars = _sidecars(list(by_rel), {str(p.relative_to(BANK)): v for p, v in labelled.items()})
     X, y, src, meta = [], [], [], []
     for rel, vec in by_rel.items():
-        side = (BANK / rel).with_suffix(".json")
-        if not side.exists():
-            continue
-        try:
-            d = json.loads(side.read_text(encoding="utf-8"))
-        except Exception:
+        d = sidecars.get(rel)
+        if d is None:
             continue
         clip = d.get("clip") or {}
         lab = d.get("label")
@@ -415,6 +454,8 @@ def pen_holdout(X, y, src, meta, groups, C, days: float, floor: float):
 
 
 def main() -> None:
+    # Into a log file Windows picks cp1252, and the first emoji below killed the run (12-21).
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("--min-precision", type=float, default=0.95,
                     help="operating point: a false positive is a public accusation")
