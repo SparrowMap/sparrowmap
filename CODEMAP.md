@@ -552,16 +552,16 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   letterbox 66, rows 79, pass_groups 110, main 126, embed 145
 
 ### tools/reid/
-- **analyze.py** (191 lines): Read what is PRINTED on each published patrol-car crop, and embed it.
-  agency_of 58, digit_groups 68, dominant_colors 92, main 109
+- **analyze.py** (198 lines): Read what is PRINTED on each published patrol-car crop, and embed it.
+  agency_of 65, digit_groups 75, dominant_colors 99, main 116
 - **apply.py** (94 lines): Write the links and markings that tools/reid/link.py decided, ON THE BOX.
   main 25
 - **export.py** (82 lines): ON THE BOX: dump every published police/gov sighting + its crop for the desktop.
   main 39
 - **fast.py** (216 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
   log 63, ssh 67, scp 73, game_running 78, lock 84, one_pass 109, main 168
-- **link.py** (601 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
-  clean 125, _word_match 129, _phrase_match 154, agency_of 170, city_of 240, units_of 301, is_phone_number 362, joins_visits 377, km 382, region_of 388, class DSU 395, __init__ 396, find 397, union 402, marking_of 405, main 464
+- **link.py** (718 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
+  clean 134, _word_match 138, _phrase_match 163, agency_of 179, city_of 249, units_of 310, is_phone_number 371, joins_visits 386, km 391, region_of 397, agencies_clash 409, _town 417, same_car 421, number_groups 431, group_reason 448, is_burned_date 473, class DSU 486, __init__ 487, find 488, union 493, marking_of 496, main 557
 - **ocr.py** (146 lines): Read the text painted on each published patrol-car crop (PaddleOCR).
   make_reader 52, crop_path 64, read_crop 72, main 92
 - **ocr_sweep.py** (65 lines): Measure which OCR settings actually read the number off a patrol car.
@@ -570,8 +570,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _load 55, _save 66, near 74, known 109, stats 114
 - **run.py** (141 lines): The whole re-id pipeline, one command, safe to run on a timer.
   sh 41, ssh 46, refresh_fulls 50, main 77
-- **test_link.py** (170 lines): The trail rules, as cases a reader can check against a photograph.
-  mid 20, edge 25, roof 35, main 88
+- **test_link.py** (188 lines): The trail rules, as cases a reader can check against a photograph.
+  mid 20, edge 25, roof 35, main 88, car 165
 - **warm_places.py** (67 lines): Fill the place cache for sightings whose camera has no town of its own.
   main 31
 
