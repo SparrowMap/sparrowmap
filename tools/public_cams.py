@@ -57,6 +57,7 @@ import concurrent.futures as cf
 import gzip
 import io
 import json
+import os
 import re
 import sys
 import time
@@ -86,6 +87,7 @@ BEAT_BATCH = 1000        # must not exceed hub.BULK_BEAT_MAX
 # traffic camera, it is a mistake or a trap, and either way it is not worth a
 # worker slot on a sweep of thousands.
 MAX_IMAGE_BYTES = 10 << 20
+RELOAD_S = 86400.0      # read the catalogues again this often
 POLL_TIMEOUT_S = 8       # per camera during `run` - see fetch()'s deadline
 # How many cameras must serve the byte-identical image before it is judged a
 # placeholder rather than a coincidence. See the sweep in cmd_probe.
@@ -1629,6 +1631,15 @@ def cmd_probe(args) -> int:
             done += 1
             if done % 200 == 0:
                 print(f"  ...{done}/{len(todo)}", flush=True)
+    # A zero is for good, so it has to mean "this camera is dead", never "the
+    # agency refused this box today". When most of a batch fails it is the
+    # second: keep what was measured and ask again next time.
+    failed = [k for k in todo if not known.get(k)]
+    if len(todo) >= 20 and len(failed) > len(todo) / 2:
+        for k in failed:
+            known.pop(k, None)
+        print(f"  ⚠ {len(failed)} of {len(todo)} would not load - not recorded "
+              f"as dead, this looks like the source and not the cameras")
     # 🚨 A 1920x1080 "STREAM NOT AVAILABLE" CARD PASSES A WIDTH TEST.
     #
     # Several networks answer a dead camera with a full-HD placeholder image
@@ -2328,6 +2339,45 @@ def join_source(src: str, idx: list, creds: dict) -> tuple:
     return out, unmatched, ambiguous
 
 
+REMEASURE_MIN = 20       # this many unmeasured cameras = the source renumbered
+
+
+def remeasure(src: str) -> None:
+    """Measure a source whose catalogue has moved on since it was last probed.
+
+    🚨 2026-12-22: 1,739 UTAH AND 562 ALABAMA CAMERAS HAD BEEN SILENT FOR TWO
+    MONTHS WITH EVERY PICTURE STILL BEING SERVED. Widths are filed by image URL,
+    both states renumbered their URLs, so every camera read as "never measured"
+    and was left out with one line in a log nobody reads. Probing was a command
+    somebody had to remember; now the poller does it when it starts.
+    """
+    if src in SELF_DESCRIBING or src in ROTATING:
+        return
+    try:
+        probe = load_probe()
+        todo = {probe_key(c) for c in raw_index(src)} - set(probe)
+        if len(todo) >= REMEASURE_MIN:
+            print(f"  {src}: {len(todo)} camera(s) not measured yet - measuring",
+                  flush=True)
+            cmd_probe(argparse.Namespace(source=src, workers=16))
+    except Exception as exc:
+        print(f"  ⚠ {src}: could not re-measure ({type(exc).__name__}: "
+              f"{str(exc)[:60]})")
+
+
+def last_good(src: str, idx=None):
+    """Save a source's working list, or (idx None) return the last one saved."""
+    p = INDEX_DIR / f"polled_{src}.json"
+    try:
+        if idx is not None:
+            INDEX_DIR.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(idx), encoding="utf-8")
+            return idx
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
 def cams_from_tokens(tokens_path: str, sources: list) -> list:
     """Join the live source indexes to exported credentials.
 
@@ -2340,15 +2390,22 @@ def cams_from_tokens(tokens_path: str, sources: list) -> list:
     node across restarts, and its sightings keep landing on the same dot.
     """
     creds = json.loads(Path(tokens_path).read_text(encoding="utf-8"))
+    for src in sources:
+        remeasure(src)
     probe = load_probe()
     cams, missing, ambiguous, dead = [], 0, 0, 0
     for src in sources:
         try:
             idx, n_dead = polled_index(src, probe)
+            if idx:
+                last_good(src, idx)
         except Exception as exc:
+            idx, n_dead = last_good(src), 0
             print(f"  ⚠ {src} index unavailable ({type(exc).__name__}: "
-                  f"{str(exc)[:60]}) - its cameras are skipped this run")
-            continue
+                  f"{str(exc)[:60]}) - " + ("using the list from last time"
+                  if idx else "its cameras are skipped this run"))
+            if not idx:
+                continue
         dead += n_dead
         matched, unmatched, amb = join_source(src, idx, creds)
         cams.extend(matched)
@@ -2475,6 +2532,7 @@ def cmd_run(args) -> int:
              "--interval" if est > interval else ""))
     print()
     sent = skipped = 0
+    born = time.time()
     seen_last = {}
 
     def beat(reached: list) -> None:
@@ -2493,9 +2551,15 @@ def cmd_run(args) -> int:
         thing the separate heartbeat exists to prevent. A 304 counts: the
         server answered, the picture simply had not changed.
         """
+        held = fullhold.held()
+        gone = sent_full = 0
         for i in range(0, len(reached), BEAT_BATCH):
             chunk = reached[i:i + BEAT_BATCH]
-            body = {"nodes": [{"node_id": c["node_id"], "token": c["token"]}
+            asked = {c["node_id"]: held[c["node_id"]] for c in chunk
+                     if c["node_id"] in held}
+            body = {"nodes": [{"node_id": c["node_id"], "token": c["token"],
+                               **({"held": asked[c["node_id"]]}
+                                  if c["node_id"] in asked else {})}
                               for c in chunk]}
             req = urllib.request.Request(
                 args.hub.rstrip("/") + "/api/heartbeat/bulk", method="POST",
@@ -2509,10 +2573,46 @@ def cmd_run(args) -> int:
                     print(f"  -- beat: {out.get('beat')} ok, "
                           f"{out.get('rejected')} rejected, "
                           f"{out.get('inactive')} not active")
+                if out.get("keep") is not None:
+                    want = set(out.get("want_full") or [])
+                    gone += fullhold.settle(asked, want | set(out["keep"]))
+                    for c in chunk:
+                        for sid in want & set(asked.get(c["node_id"], [])):
+                            sent_full += send_full(c, sid)
             except Exception as exc:
                 # A missed heartbeat costs an "offline" badge, not a sighting.
                 print(f"  -- beat failed for {len(chunk)}: "
                       f"{type(exc).__name__}: {str(exc)[:60]}")
+        if fullhold.available():
+            n, size = fullhold.usage()
+            print(f"  -- full-size crops: {n} held ({size / 1e6:.0f} MB), "
+                  f"{sent_full} sent for published sightings, {gone} deleted "
+                  f"as decided")
+
+    def send_full(c, sid) -> int:
+        """Hand over the good picture of a sighting the hub has PUBLISHED."""
+        raw = fullhold.get(sid, c["node_id"])
+        if not raw:
+            return 0
+        body = {"node_id": c["node_id"], "id": sid,
+                "snap_b64": "data:image/jpeg;base64,"
+                + base64.b64encode(raw).decode()}
+        req = urllib.request.Request(
+            args.hub.rstrip("/") + "/api/sighting/fullres", method="POST",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json",
+                     "Authorization": "Bearer " + c["token"],
+                     "User-Agent": UA_NODE})
+        try:
+            with urllib.request.urlopen(req, timeout=25) as r:
+                r.read()
+            fullhold.drop(sid, c["node_id"])
+            print(f"  full  {c['name'][:34]:<36} id={sid}")
+            return 1
+        except Exception as exc:
+            print(f"  -- full-size picture of {sid} not taken: "
+                  f"{type(exc).__name__}: {str(exc)[:60]}")
+            return 0
 
     # 🚨 SEPARATE THE TWO COSTS OR YOU CANNOT TUNE EITHER. Chunk times swung
     # from 5s to 68s at a constant worker count and a constant 192 images, and
@@ -2704,11 +2804,6 @@ def cmd_run(args) -> int:
                     sent += 1
                 print(line)
             beat(reached)
-            if fullhold.available():
-                kept, gone, size = fullhold.sweep(ROOT / "data" / "inbox",
-                                                  ROOT / "data" / "review")
-                print(f"  -- full-size crops held: {kept} "
-                      f"({size / 1e6:.0f} MB), {gone} deleted as decided")
             took = time.time() - cycle_started
             if unchanged:
                 print(f"  -- {unchanged}/{len(cams)} unchanged (304, no download)")
@@ -2718,6 +2813,13 @@ def cmd_run(args) -> int:
                                  if took > interval else ""), flush=True)
             if args.once:
                 return 0
+            if args.tokens and time.time() - born > RELOAD_S:
+                # Catalogues renumber under a running poller and its cameras go
+                # quiet one by one. The join happens at start-up only, so start
+                # again once a day; the held crops are not in this process.
+                print("  -- a day old: reading every catalogue again", flush=True)
+                pool.shutdown(wait=True)
+                os.execv(sys.executable, [sys.executable] + sys.argv)
             time.sleep(max(0.0, interval - took))
     except KeyboardInterrupt:
         print(f"\nstopped. {sent} sent, {skipped} skipped as too small.")

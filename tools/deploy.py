@@ -607,6 +607,22 @@ def main() -> None:
     say(" ok " if not drift else "fail",
         "tree matches origin/main" if not drift else f"TREE DIFFERS:\n{drift[:400]}")
 
+    # The second camera box runs only the poller. Judging it by the hub's service
+    # called every good deploy there a failure and never restarted the poller.
+    if ssh(f"systemctl cat {SERVICE} >/dev/null 2>&1 && echo yes").stdout.strip() != "yes":
+        print("\n6. this box runs only the camera poller")
+        if needs_restart and not a.no_restart:
+            r = ssh(f"systemctl restart {CAMS_SERVICE} && sleep 4 && "
+                    f"systemctl is-active {CAMS_SERVICE}")
+            out = r.stdout.strip()
+            say(" ok " if out == "active" else "fail",
+                f"camera poller: {out or 'no reply'}")
+            if out != "active":
+                sys.exit(1)
+        else:
+            say("skip", "restart not needed")
+        print("\n  poller box deployed; the hub and this machine were not touched")
+        return
     if needs_restart and not a.no_restart:
         print("\n6. restart (python changed, so the running process is stale)")
         r = ssh(f"systemctl restart {SERVICE} && sleep 4 && systemctl is-active {SERVICE}")

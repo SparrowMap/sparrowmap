@@ -4517,7 +4517,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not b.get("snap_b64"):
                     return self._err(400, "no image")
                 try:
-                    full = snapshot.decode_bytes(str(b["snap_b64"]))
+                    full = review_api.trimmed(
+                        sid, snapshot.decode_bytes(str(b["snap_b64"])))
                     name = review_api.attach_confirmed_photo(
                         sid, row, full, ts=row.get("ts"),
                         node_name=nd.get("name") or "a camera",
@@ -4564,7 +4565,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(400, "nodes must be a list")
                 if len(items) > BULK_BEAT_MAX:
                     return self._err(413, f"at most {BULK_BEAT_MAX} per request")
-                ok, bad, inactive = [], 0, 0
+                ok, bad, inactive, held = [], 0, 0, {}
                 for it in items:
                     if not isinstance(it, dict):
                         bad += 1
@@ -4585,10 +4586,20 @@ class Handler(BaseHTTPRequestHandler):
                         inactive += 1
                         continue
                     ok.append(nd["id"])
+                    if isinstance(it.get("held"), list):
+                        held[nd["id"]] = it["held"]
                 db.heartbeat_many(ok)
-                return self._json({"ok": True, "beat": len(ok),
-                                   "rejected": bad, "inactive": inactive,
-                                   "ts": now()})
+                res = {"ok": True, "beat": len(ok), "rejected": bad,
+                       "inactive": inactive, "ts": now()}
+                # The full-size crops this poller still holds (fullhold.py):
+                # which to send now, which may yet be wanted. Left out on any
+                # failure, because the poller deletes on an answer only.
+                if held:
+                    try:
+                        res["want_full"], res["keep"] = review_api.fullres_bulk(held)
+                    except Exception as exc:
+                        print(f"[beat] fullres_bulk failed: {exc}")
+                return self._json(res)
 
             if p == "/api/review/edit":
                 # Operator fixes a cosmetic description (e.g. the detector called

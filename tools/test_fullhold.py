@@ -25,6 +25,10 @@ import test_fullres_on_confirm as T                               # noqa: E402
 from test_fullres_on_confirm import check, db, jpeg, mirror, review_api, snap_size  # noqa: E402
 
 
+mirror.INBOX = SCRATCH / "inbox"
+review_api.TRIMS = SCRATCH / "trims"
+
+
 def main() -> int:
     conn = db.connect()
     sid, node = 777001, "n_cam"
@@ -57,19 +61,46 @@ def main() -> int:
     w, h = snap_size(db.sighting(sid + 1)["snap"])
     check("the reviewer's trim is kept", 300 <= w <= 340, f"{w}x{h}")
 
+    # A poller on another box: the hub publishes the small copy first.
+    far = sid + 3
+    conn.execute("INSERT INTO sightings (id,node_id,ts,lat,lon,tier,vclass,source)"
+                 " VALUES (?,?,?,0,0,'private','unknown','phone_node')",
+                 (far, node, time.time()))
+    conn.commit()
+    (pen / f"{far}.jpg").write_bytes(jpeg(200, 125))
+    (pen / f"{far}.json").write_text(json.dumps({"sighting_id": far, "node_id": node}))
+    check("undecided in the pen: kept, not asked for",
+          review_api.fullres_bulk({node: [far]}) == ([], [far]))
+    check("another camera is told nothing",
+          review_api.fullres_bulk({"n_x": [far]}) == ([], []))
+    review_api._publish(far, {"label": "t"}, force_vclass="police",
+                        crop_box={"x": .25, "y": .25, "w": .5, "h": .5})
+    check("published small: the full picture is wanted",
+          review_api.fullres_bulk({node: [far]}) == ([far], []))
+    cut = review_api.trimmed(far, jpeg(640, 400))
+    size = T.Image.open(T.io.BytesIO(cut)).size
+    check("and the trim is applied to it", size == (320, 200), str(size))
+
     p = fullhold._file(sid + 2, node)
-    inbox = SCRATCH / "inbox"
-    inbox.mkdir()
+    inbox = mirror.INBOX
+    inbox.mkdir(exist_ok=True)
     card = inbox / f"{sid + 2}.json"
     card.write_text("{}")
     os.utime(p, (time.time() - 3600,) * 2)
-    fullhold.sweep(inbox, pen); fullhold.sweep(inbox, pen)
+
+    def beat() -> None:
+        asked = fullhold.held()
+        want, keep = review_api.fullres_bulk(asked)
+        fullhold.settle(asked, set(want) | set(keep))
+
+    beat(); beat()
     check("a crop still waiting for its score is kept", p.exists())
     card.unlink()
-    fullhold.sweep(inbox, pen)
+    beat()
     check("one empty look is not an answer", p.exists())
-    fullhold.sweep(inbox, pen)
+    beat()
     check("an ordinary vehicle's crop is deleted", not p.exists())
+    check("nothing is left held", fullhold.usage() == (0, 0), str(fullhold.usage()))
     print("\nFAILED: " + ", ".join(T.FAIL) if T.FAIL else "\nall good")
     return 1 if T.FAIL else 0
 

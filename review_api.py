@@ -77,6 +77,68 @@ def fullres_keep(node_id: str, ids) -> list[int]:
             or (mirror.REVIEW / f"{r['id']}.json").exists()]
 
 
+def fullres_bulk(held: dict) -> tuple[list[int], list[int]]:
+    """(wanted, undecided) for a poller that holds crops of many cameras.
+
+    One query instead of two per camera. Same guards as wants_fullres_among and
+    fullres_keep: a camera is answered only about its own sightings.
+    """
+    owner = {}
+    for node_id, ids in held.items():
+        for i in list(ids)[:400]:
+            try:
+                owner[int(i)] = node_id
+            except (TypeError, ValueError):
+                continue
+    want, keep, ids = [], [], sorted(owner)
+    for k in range(0, len(ids), 800):
+        part = ids[k:k + 800]
+        rows = db.connect().execute(
+            f"""SELECT id, node_id, tier, snap FROM sightings
+                 WHERE id IN ({",".join("?" * len(part))})
+                   AND (snap_full IS NULL OR snap_full = '')""", part).fetchall()
+        for r in rows:
+            sid = int(r["id"])
+            if r["node_id"] != owner[sid]:
+                continue
+            if r["tier"] == "public":
+                if r["snap"]:
+                    want.append(sid)
+            elif ((mirror.INBOX / f"{sid}.json").exists()
+                  or (mirror.REVIEW / f"{sid}.json").exists()):
+                keep.append(sid)
+    return want, keep
+
+
+TRIMS = mirror.REVIEW.parent / "review_trims"
+
+
+def _note_trim(sid: int, box: Optional[dict]) -> None:
+    """Remember a reviewer's trim, so a better picture arriving later gets it too."""
+    if not box:
+        return
+    try:
+        TRIMS.mkdir(parents=True, exist_ok=True)
+        (TRIMS / f"{int(sid)}.json").write_text(json.dumps(
+            {k: float(box[k]) for k in ("x", "y", "w", "h") if k in box}),
+            encoding="utf-8")
+    except Exception as exc:
+        print(f"[review] could not note the trim of {sid}: {exc}")
+
+
+def trimmed(sid: int, raw: bytes) -> bytes:
+    """``raw`` cut the way the reviewer cut the small copy of this sighting.
+
+    🚨 WITHOUT THIS A TRIM IS UNDONE. A reviewer cuts a person out of the small
+    crop, and minutes later the camera answers want_full with the same picture
+    uncut. The box is fractions, so it lands in the same place on the larger one.
+    """
+    p = TRIMS / f"{int(sid)}.json"
+    if not p.exists():
+        return raw
+    return tighten(raw, json.loads(p.read_text(encoding="utf-8")))
+
+
 def _score(meta: dict, row: Optional[dict]) -> Optional[float]:
     if meta.get("score") is not None:
         return meta["score"]
@@ -906,6 +968,8 @@ def _publish(sid: int, reviewer: dict, force_vclass: Optional[str] = None,
                            isolate=not meta.get("reported"))
     if full and name:
         db.mark_fullres(sid, name)
+    elif not meta.get("reported"):
+        _note_trim(sid, crop_box)
     fullhold.drop(sid, node_id)
     _delete_pen(sid)
 
