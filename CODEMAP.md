@@ -621,8 +621,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   already_stripped 35, main 46
 - **support_page.py** (514 lines): Generate the public support / transparency page from the live database.
   stats 51, one 56, capacity 101, goals 148, costs 169, render 179, gauge 183, _monero_block 270, _page 283, main 476
-- **sync_pen_labels.py** (345 lines): Turn human review-pen verdicts into training labels, without walking the bank.
-  noted 71, ssh 84, fetch 91, ts_of 115, parse_log 125, class OutOfTime 159, listing 163, id_of 196, in_window 206, locate 223, main 247, save_cache 285
+- **sync_pen_labels.py** (357 lines): Turn human review-pen verdicts into training labels, without walking the bank.
+  noted 71, ssh 84, fetch 91, ts_of 115, parse_log 125, class OutOfTime 160, listing 164, id_of 197, in_window 207, locate 224, main 248, save_cache 291
 - **sync_review_labels.py** (189 lines): Turn review verdicts into training labels.
   ssh 46, fetch_verdicts 53, newest_per_target 78, sidecars_by_sighting 107, main 121
 - **test_air.js** (84 lines): Client-side contract for the tag-routed air (sparrowsend-air.js).
