@@ -560,8 +560,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 39
 - **fast.py** (216 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
   log 63, ssh 67, scp 73, game_running 78, lock 84, one_pass 109, main 168
-- **link.py** (744 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
-  clean 136, _word_match 140, _phrase_match 165, agency_of 181, city_of 251, units_of 312, is_phone_number 373, joins_visits 388, three_places 402, km 414, region_of 420, agencies_clash 432, _town 440, same_car 444, number_groups 454, group_reason 471, is_burned_date 496, class DSU 509, __init__ 510, find 511, union 516, marking_of 519, main 580
+- **link.py** (739 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
+  clean 136, _word_match 140, _phrase_match 165, agency_of 181, city_of 251, units_of 315, is_phone_number 387, joins_visits 402, km 407, region_of 413, agencies_clash 425, _town 433, same_car 437, number_groups 447, group_reason 464, is_burned_date 492, class DSU 505, __init__ 506, find 507, union 512, marking_of 515, main 578
 - **ocr.py** (146 lines): Read the text painted on each published patrol-car crop (PaddleOCR).
   make_reader 52, crop_path 64, read_crop 72, main 92
 - **ocr_sweep.py** (65 lines): Measure which OCR settings actually read the number off a patrol car.
@@ -571,7 +571,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **run.py** (141 lines): The whole re-id pipeline, one command, safe to run on a timer.
   sh 41, ssh 46, refresh_fulls 50, main 77
 - **test_link.py** (193 lines): The trail rules, as cases a reader can check against a photograph.
-  mid 20, edge 25, roof 35, main 88, car 165
+  mid 20, edge 25, roof 35, main 88, car 170
 - **warm_places.py** (67 lines): Fill the place cache for sightings whose camera has no town of its own.
   main 31
 
