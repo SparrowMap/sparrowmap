@@ -27,7 +27,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (330 code files; 0 without a purpose line)
+## Files (332 code files; 0 without a purpose line)
 
 
 ### ./
@@ -128,8 +128,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   model_path 69, _sha256 108, resolve_source 161, open_stream 178, redact 226, letterbox 241, iou 252, decode 262, crop_of 290, _looks_like_plate 364, class Plates 373, __init__ 377, read 387, legible_crop 435, hold_full 467, beat_loop 475, _nmea_deg 532, _gps_nmea 540, _gps_gpsd 573, start_gps 603, gps_fix 615, enroll 627, post 651, main 669
 - **review_bot.py** (363 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
   features 72, _sigmoid 81, class Model 85, __init__ 88, looks_like 153, class Memory 166, __init__ 173, add 189, set_human 198, set_bot 204, commit 210, get 213, meta 216, repeat 224, _root 269, _is_mobile 281, group_pending 287, judge 323, log_decision 355
-- **run_live.py** (1016 lines): The camera node. Watches a live stream until stopped.
-  ensure_signing_key 77, main 121, _sigint 222, _hold_fullres 501, _send_fullres 535, frame_usable 590, claim_single_instance 610, overlay_publish 672, overlay_loop 688, heartbeat_loop 714, evaluate 792, push_confirm 847, handle_pass 865, post_one 904
+- **run_live.py** (1040 lines): The camera node. Watches a live stream until stopped.
+  ensure_signing_key 77, main 121, _sigint 222, _hold_fullres 506, _held_ids 540, _drop_decided 545, _send_fullres 556, frame_usable 611, claim_single_instance 631, overlay_publish 693, overlay_loop 709, heartbeat_loop 735, evaluate 816, push_confirm 871, handle_pass 889, post_one 928
 - **run_stills.py** (82 lines): Test plate localisation + OCR on real still photographs.
   main 27
 - **run_video.py** (175 lines): Run the real pipeline over a video file and report honestly.
@@ -166,12 +166,14 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **config.example.h** (32 lines): Copy to config.h in this folder and fill in. config.h is gitignored:
 
 ### ./
+- **fullhold.py** (105 lines): The full-size vehicle crops of public traffic cameras, held until a human decides.
+  _file 38, available 42, put 47, get 61, drop 68, sweep 75
 - **geocode.py** (168 lines): Place search for the destination box, proxied so no visitor talks to a
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6282 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 75, _surveillance_cameras 89, _cameras_confirmed 114, _haversine_m 122, _radar_dots 163, _live_points 240, _tile_prune 277, class Feed 545, __init__ 548, subscribe 552, publish 563, _alias_map 824, _resolve_hash 837, _download_url 899, _app_version 931, _cam_display_name 981, _public_rows 1018, class Handler 1041, log_message 1050, _drain_body 1107, _too_busy 1149, _send 1271, _app_exe 1415, _tile 1445, _err 1546, _newscam 1559, _body 1627, client_ip 1744, _gated 1779, _micro_ttl 1948, _route_label 1956, do_POST 2052, _do_POST_inner 3641, _beta_block 5521, _ov_reviewer 5552, _token_ok 5569, _sse 6088, _checkpointer 6146, _simulator 6173, main 6205
+- **hub.py** (6291 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 75, _surveillance_cameras 89, _cameras_confirmed 114, _haversine_m 122, _radar_dots 163, _live_points 240, _tile_prune 277, class Feed 545, __init__ 548, subscribe 552, publish 563, _alias_map 824, _resolve_hash 837, _download_url 899, _app_version 931, _cam_display_name 981, _public_rows 1018, class Handler 1041, log_message 1050, _drain_body 1107, _too_busy 1149, _send 1271, _app_exe 1415, _tile 1445, _err 1546, _newscam 1559, _body 1627, client_ip 1744, _gated 1779, _micro_ttl 1948, _route_label 1956, do_POST 2052, _do_POST_inner 3641, _beta_block 5530, _ov_reviewer 5561, _token_ok 5578, _sse 6097, _checkpointer 6155, _simulator 6182, main 6214
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
@@ -326,8 +328,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   payload 51, send 64, main 79
 - **qr.py** (96 lines): QR codes for camera keys.
   png 43, _selftest 58
-- **review_api.py** (1196 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
-  _pen_meta 34, fullres_keep 44, _score 79, head_rejected 88, bot_rejected 122, _group_root 133, _group_members 161, _settle_group 176, queue 218, crop_bytes 341, contributed 368, is_trusted 405, retracted 440, delete_retracted_photo 459, retracted_photo_bytes 483, park_reported 498, _flags 549, _flag_reason 556, _flag_note 563, hold_photo 570, may_fix 625, held_queue 638, held_photo_bytes 673, _drop_file 686, fix_photo 699, may_touch 783, _delete_pen 804, tighten 817, _publish 864, attach_confirmed_photo 903, verdict 996, is_operator 1080, _mine 1093, approved 1100, reverse 1122, feedback 1153, feedback_ack 1164, feedback_photo_bytes 1169, issue_token 1185, revoke_token 1191
+- **review_api.py** (1206 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
+  _pen_meta 35, fullres_keep 45, _score 80, head_rejected 89, bot_rejected 123, _group_root 134, _group_members 162, _settle_group 177, queue 219, crop_bytes 342, contributed 369, is_trusted 406, retracted 441, delete_retracted_photo 460, retracted_photo_bytes 484, park_reported 499, _flags 550, _flag_reason 557, _flag_note 564, hold_photo 571, may_fix 626, held_queue 639, held_photo_bytes 674, _drop_file 687, fix_photo 700, may_touch 784, _delete_pen 805, tighten 818, _publish 865, attach_confirmed_photo 913, verdict 1006, is_operator 1090, _mine 1103, approved 1110, reverse 1132, feedback 1163, feedback_ack 1174, feedback_photo_bytes 1179, issue_token 1195, revoke_token 1201
 - **review_auth.py** (311 lines): Reviewer access: many trusted people, each with their own revocable token.
   _hash 42, issue 47, revoke 57, has_own_token 61, ensure_own_token 69, listing 83, _presented 88, _node_for_key 104, identify 135, ensure_pool_token 213, reissue 251, login_value 297, cookie_header 305
 
@@ -456,8 +458,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _get 248, list_courts 317, build_query 366, run_key 389, _d 438, count_for 442, plan_windows 461, sweep_range 490, sweep_windowed 522, plan 558, sweep_states 603, _row 638, enrich_ids 671, sweep 731, report 857, queue 906, main 934
 - **demote_unverified.py** (101 lines): Demote public sightings that no human ever checked.
   main 60
-- **deploy.py** (702 lines): The only way to put code on the box.
-  say 72, _run 89, git 94, ssh 98, scp 105, _sha256 117, _release_manifest 126, release_app 148, deliver_by_bundle 183, _select 263, _ps 289, _came_up 316, sync_local 345, main 446
+- **deploy.py** (716 lines): The only way to put code on the box.
+  say 73, _run 90, git 95, ssh 99, scp 106, _sha256 118, _release_manifest 127, release_app 149, deliver_by_bundle 184, _select 264, _ps 290, _came_up 317, sync_local 346, main 447
 - **enrich_police.bat** (12 lines): Resumable party enrichment. Safe to re-run: the queue is parties_checked IS NULL.
 - **export_public.py** (225 lines): Export the whole public record as a checkable bundle anyone can host.
   sh 89, main 144
@@ -531,8 +533,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   measure 37, main 64
 - **proof_sheet.py** (154 lines): SUPERSEDED by the live /proof page. Kept only as a static export.
   build 64
-- **public_cams.py** (2731 lines): Feed SparrowMap from PUBLIC traffic cameras, at home, one process for many.
-  nyc_index 98, _get_json 116, one 139, iowa_index 197, ohio_index 283, _castlerock_index 362, newengland_index 430, michigan_index 453, cars_index 559, southdakota_index 639, utah_index 671, alaska_index 688, _in_key_cars 768, indiana_index 851, newyork_index 874, missouri_index 932, madrid_index 961, norway_index 1035, lyon_index 1090, manatee_index 1133, arcgis_index 1281, cached_index 1430, probe_key 1478, content_hash 1521, cmd_probe 1580, class NotModified 1674, fetch 1700, texas_index 1794, load_model 1827, _iou 1879, load_state 1916, node_name_for 1949, cmd_tokens 2007, dedupe_index 2120, polled_index 2212, join_source 2251, cmd_survey 2347, cmd_run 2408, post_one 2500, refresh_rotating 2551
+- **public_cams.py** (2763 lines): Feed SparrowMap from PUBLIC traffic cameras, at home, one process for many.
+  nyc_index 99, _get_json 117, one 140, iowa_index 198, ohio_index 284, _castlerock_index 363, newengland_index 431, michigan_index 454, cars_index 560, southdakota_index 640, utah_index 672, alaska_index 689, _in_key_cars 769, indiana_index 852, newmexico_index 904, _lname 957, dgt_index 999, estonia_index 1067, singapore_index 1112, kcscout_index 1162, arcgis_index 1282, cached_index 1431, probe_key 1479, content_hash 1522, cmd_probe 1581, class NotModified 1675, fetch 1701, texas_index 1795, detect 1845, crop_b64 1891, load_state 1941, node_name_for 1974, cmd_tokens 2032, dedupe_index 2145, polled_index 2237, join_source 2276, cmd_survey 2372, cmd_run 2433, post_one 2525, refresh_rotating 2578
 - **public_stats.py** (102 lines): The three figures on sparrowmap.com, computed from the live database.
   stats 40, main 77
 - **purge_bank_window.py** (79 lines): Drop training crops written while more than one detector was running.
@@ -653,6 +655,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   open_fds 37, db_fds 50, main 65
 - **test_fixed_node_away.py** (105 lines): A fixed camera's id must not carry sightings from somewhere else.
   call 38, check 54, sight 84
+- **test_fullhold.py** (78 lines): Does confirming a PUBLIC-CAMERA vehicle publish the full-size picture, and is
+  main 28
 - **test_fullres_at_capture.py** (92 lines): The camera is asked for the good picture, and only for a PUBLISHED vehicle.
   check 27, main 33, add 54
 - **test_fullres_on_confirm.py** (201 lines): Does confirming a vehicle actually publish a FULL-RESOLUTION photograph?
@@ -713,8 +717,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   file_key 37, embed_only 41, embed_dir 90, _flush 147, main 159
 - **fit.py** (147 lines): Train the classifier head, and report the numbers that actually decide.
   load_public 44, load_local 55, pr_curve 78, main 91
-- **fit_local.py** (826 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
-  _trainable 185, _labelled_paths 234, _sidecars 262, one 271, load 294, pass_groups 382, pr 410, live_cutoff 420, fit_scores 428, pen_holdout 438, main 457, recall_at 606
+- **fit_local.py** (868 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
+  _trainable 185, _labelled_paths 234, _sidecars 262, one 271, load 294, _pen_memory 392, pass_groups 424, pr 452, live_cutoff 462, fit_scores 470, pen_holdout 480, main 499, recall_at 648
 - **fit_review_bot.py** (387 lines): Fit the review bot's pen model from its own memory, and measure it on a later slice of the pen.
   load_rows 53, fit 66, predict 84, oof 93, pick_bar 101, category_vectors 110, save 158, replay 169, confusion 236, main 265
 - **ingest_scraped.py** (184 lines): Turn scraped agency photographs into crops a human can label.
