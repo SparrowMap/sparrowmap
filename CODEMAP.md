@@ -554,14 +554,14 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 ### tools/reid/
 - **analyze.py** (191 lines): Read what is PRINTED on each published patrol-car crop, and embed it.
   agency_of 58, digit_groups 68, dominant_colors 92, main 109
-- **apply.py** (82 lines): Write the links and markings that tools/reid/link.py decided, ON THE BOX.
+- **apply.py** (94 lines): Write the links and markings that tools/reid/link.py decided, ON THE BOX.
   main 25
 - **export.py** (69 lines): ON THE BOX: dump every published police/gov sighting + its crop for the desktop.
   main 39
 - **fast.py** (216 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
   log 63, ssh 67, scp 73, game_running 78, lock 84, one_pass 109, main 168
-- **link.py** (547 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
-  clean 113, _word_match 117, _phrase_match 142, agency_of 158, city_of 228, units_of 289, km 350, region_of 356, class DSU 363, __init__ 364, find 365, union 370, marking_of 373, main 428
+- **link.py** (595 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
+  clean 123, _word_match 127, _phrase_match 152, agency_of 168, city_of 238, units_of 299, is_phone_number 360, joins_visits 375, km 380, region_of 386, class DSU 393, __init__ 394, find 395, union 400, marking_of 403, main 459
 - **ocr.py** (146 lines): Read the text painted on each published patrol-car crop (PaddleOCR).
   make_reader 52, crop_path 64, read_crop 72, main 92
 - **ocr_sweep.py** (65 lines): Measure which OCR settings actually read the number off a patrol car.
@@ -570,7 +570,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _load 55, _save 66, near 74, known 109, stats 114
 - **run.py** (113 lines): The whole re-id pipeline, one command, safe to run on a timer.
   sh 41, ssh 46, main 50
-- **test_link.py** (155 lines): The trail rules, as cases a reader can check against a photograph.
+- **test_link.py** (162 lines): The trail rules, as cases a reader can check against a photograph.
   mid 20, edge 25, roof 35, main 88
 - **warm_places.py** (67 lines): Fill the place cache for sightings whose camera has no town of its own.
   main 31
