@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from core import DATA                                      # noqa: E402
+from detect import memguard   # noqa: E402
 from detect.box_puller import DRAW_LOG, his_game_running   # noqa: E402
 
 MODELS = DATA / "models"
@@ -96,7 +97,8 @@ def main() -> int:
                      "--report", str(rep)])):
         code = step(cmd)
         if code:
-            line["stopped"] = f"{name}: " + ("BeamNG started" if code == -1 else f"exit {code}")
+            line["stopped"] = f"{name}: " + ("BeamNG started" if code == -1 else
+                                            "no free memory for an hour" if code == memguard.NO_ROOM else f"exit {code}")
             break
     if rep.exists():
         line.update(json.loads(rep.read_text(encoding="utf-8")))

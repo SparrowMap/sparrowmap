@@ -54,6 +54,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import detect.no_pyarrow   # noqa: E402,F401  - before sklearn and CLIP, or arrow.dll crashes
+from detect import memguard   # noqa: E402
 import labelbank   # noqa: E402  - for LABEL_VOCAB; see the POSITIVE note below
 from core import DATA   # noqa: E402
 from sklearn.metrics import average_precision_score   # noqa: E402
@@ -515,6 +516,8 @@ def main() -> None:
                          "police the new head may score under the pen's floor")
     ap.add_argument("--report", default="", help="write the numbers here as json")
     args = ap.parse_args()
+    if not memguard.wait(4, "police head training", minutes=60):
+        raise SystemExit(memguard.NO_ROOM)
     if args.exclude:
         for t in args.exclude.split(","):
             APPROVED_FOR_TRAINING.discard(t.strip())

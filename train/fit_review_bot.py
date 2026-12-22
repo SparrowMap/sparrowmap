@@ -42,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from detect import no_pyarrow  # noqa: E402,F401  (before anything that loads pandas: arrow.dll crash)
 from core import DATA                                    # noqa: E402
+from detect import memguard                              # noqa: E402
 from detect import review_bot as rb                      # noqa: E402
 
 HIDDEN = 256
@@ -274,6 +275,8 @@ def main() -> None:
                     help="npz with `names` and `vecs` (CLIP text vectors of CATEGORIES) made earlier, "
                          "to skip loading CLIP here")
     args = ap.parse_args()
+    if not memguard.wait(4, "review bot training", minutes=60):
+        raise SystemExit(memguard.NO_ROOM)
 
     # The reason-line words need CLIP's text encoder. Loaded up front so a failure (no cached
     # model, no torch) is known before the long fit, not after it. Loading torch from the venv

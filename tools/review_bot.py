@@ -53,6 +53,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from detect import no_pyarrow  # noqa: E402,F401  (before anything that loads pandas: arrow.dll crash)
 from core import DATA                                    # noqa: E402
+from detect import memguard                              # noqa: E402
 from detect import review_bot as rb                      # noqa: E402
 
 MODE_FILE = rb.STATE / "mode"
@@ -343,11 +344,12 @@ def main() -> None:
     if args.live and m not in ("parked", "live"):
         raise SystemExit(f"--live given but data/review_bot/mode says {m!r}: staying out. "
                          "Write 'parked' or 'live' in that file first; both are needed.")
+    memguard.wait(3, "review bot")        # loading it on a full PC killed it for 45 min (12-21)
     from detect.vehicle_id import VehicleIdentifier
     model = rb.Model()
     if not model.ok:
         print(f"no pen model ({model.why}): the repeat rule still runs, the model rule does not")
-    vid = VehicleIdentifier(device=args.device)
+    vid = memguard.load(lambda: VehicleIdentifier(device=args.device), 2, "review bot")
     while True:
         m = mode()
         if m == "off":

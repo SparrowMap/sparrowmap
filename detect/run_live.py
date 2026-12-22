@@ -55,7 +55,7 @@ from detect import bank, visual    # noqa: E402
 from detect.grabber import FrameGrabber   # noqa: E402
 from detect.pipeline import (MIN_TRACK_FRAMES, TRACK_TIMEOUT_FRAMES,  # noqa: E402
                              PlateReader, VehiclePass, VehicleTracker, frame_quality)
-from detect import priority   # noqa: E402
+from detect import lifelog, priority   # noqa: E402
 
 EVAL = DATA / "eval" / "live"
 
@@ -1002,4 +1002,4 @@ def post_one(vp, args, vid, ev=None, verdict=None, plate=None, agree=None,
 
 
 if __name__ == "__main__":
-    main()
+    lifelog.run(main, "run_live")      # why it ended -> logs/run_live.life.log
