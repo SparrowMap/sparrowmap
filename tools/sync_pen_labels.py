@@ -76,11 +76,8 @@ def noted(sid: int, notes: dict) -> Path | None:
     for add in (0, 1, 2, 3):                       # banked on the day it was pulled
         day = (datetime.fromtimestamp(ts) + timedelta(days=add)).date().isoformat()
         p = BANK / f"remote_{day}" / f"{stem}.json"
-        try:
-            if json.loads(p.read_text(encoding="utf-8")).get("sighting_id") == sid:
-                return p
-        except Exception:
-            continue
+        if p.exists():        # named after its bytes, so it IS this picture, also when a later sighting
+            return p          # with the very same picture has put its own number in the file
     return None
 
 
