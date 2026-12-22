@@ -40,10 +40,15 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--since", type=float, default=0.0,
                     help="unix ts; rows that BECAME ELIGIBLE after this")
+    ap.add_argument("--ids", default="",
+                    help="comma list: export exactly these rows instead of --since")
     ap.add_argument("--out", default="/tmp")
     args = ap.parse_args()
     conn = db.connect()
-    rows = [dict(r) for r in conn.execute("""
+    ids = [int(i) for i in args.ids.split(",") if i]
+    which = (f"s.id IN ({','.join('?' * len(ids))})" if ids
+             else "max(s.ts, coalesce(s.reviewed_at, 0)) > ?")
+    rows = [dict(r) for r in conn.execute(f"""
         SELECT s.id, s.node_id, s.ts, s.lat, s.lon, s.vclass, s.vclass_conf, s.snap,
                s.snap_full, s.reviewed, s.reviewed_at, s.vehicle_tag, s.markings,
                max(s.ts, coalesce(s.reviewed_at, 0)) AS eligible_at,
@@ -51,9 +56,17 @@ def main() -> None:
         FROM sightings s JOIN nodes n ON n.id = s.node_id
         WHERE s.tier = 'public' AND s.vclass IN ('police', 'gov')
           AND s.snap IS NOT NULL
-          AND max(s.ts, coalesce(s.reviewed_at, 0)) > ?
-        ORDER BY eligible_at""", (args.since,)).fetchall()]
+          AND {which}
+        ORDER BY eligible_at""", ids or (args.since,)).fetchall()]
     out = Path(args.out)
+    # The full-size still arrives AFTER the row was confirmed and exported, under
+    # the same file name, so the cursor never sees it. Name every row that has
+    # one; run.py asks again (--ids) for those it holds only small.
+    if not ids:
+        json.dump([r[0] for r in conn.execute(
+            "SELECT id FROM sightings WHERE tier = 'public' AND vclass IN ('police', 'gov') "
+            "AND snap_full IS NOT NULL AND snap_full != ''")],
+            open(out / "reid_fulls.json", "w"))
     json.dump(rows, open(out / "reid_rows.json", "w"))
     n = 0
     with tarfile.open(out / "reid_snaps.tar", "w") as t:

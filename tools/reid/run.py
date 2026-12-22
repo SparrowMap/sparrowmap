@@ -47,6 +47,33 @@ def ssh(cmd: str) -> None:
     sh(["ssh", "-i", KEY, "-o", "BatchMode=yes", BOX, cmd], stdin=subprocess.DEVNULL)
 
 
+def refresh_fulls(rows: list, limit: int = 300) -> None:
+    """Swap in the full-size still for rows we hold only small, and forget what
+    was read off the small one so the stages below read the better picture."""
+    sh(["scp", "-q", "-i", KEY, f"{BOX}:{ROUT}/reid_fulls.json", str(DATA / "reid_fulls.json")])
+    full = set(json.load(open(DATA / "reid_fulls.json")))
+    ids = [r["id"] for r in rows if r["id"] in full and not r.get("snap_full")][-limit:]
+    if not ids:
+        return
+    ssh(f"cd {REMOTE} && sudo -u sparrow .venv/bin/python3 tools/reid/export.py "
+        f"--ids {','.join(map(str, ids))} --out {ROUT}")
+    sh(["scp", "-q", "-i", KEY, f"{BOX}:{ROUT}/reid_rows.json", str(DATA / "reid_rows.new.json")])
+    sh(["scp", "-q", "-i", KEY, f"{BOX}:{ROUT}/reid_snaps.tar", str(DATA / "reid_snaps.tar")])
+    got = {r["id"]: r for r in json.load(open(DATA / "reid_rows.new.json"))}
+    with tarfile.open(DATA / "reid_snaps.tar") as t:
+        t.extractall(DATA / "snaps")
+    if (DATA / "ocr.json").exists():
+        ocr = json.load(open(DATA / "ocr.json"))
+        json.dump({k: v for k, v in ocr.items() if not (k.isdigit() and int(k) in got)},
+                  open(DATA / "ocr.json", "w"))
+    if (DATA / "features.json").exists():
+        feats = json.load(open(DATA / "features.json"))
+        json.dump([f for f in feats if f["id"] not in got], open(DATA / "features.json", "w"))
+    # Rows last: a pass that dies above is repeated, not skipped.
+    json.dump([got.get(r["id"], r) for r in rows], open(DATA / "reid_rows.json", "w"))
+    print(f"full-size stills: {len(got)} swapped in", flush=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
@@ -94,6 +121,7 @@ def main() -> None:
     with tarfile.open(DATA / "reid_snaps.tar") as t:
         t.extractall(DATA / "snaps")
     print(f"export: {len(new)} new rows, {len(merged)} total", flush=True)
+    refresh_fulls(merged)
 
     # 2. read the text, 3. embed, 4. decide.
     sh([str(OCR_PY), str(REPO / "tools/reid/ocr.py")])   # server models: see ocr.py
