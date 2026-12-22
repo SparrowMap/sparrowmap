@@ -507,8 +507,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 26
 - **news_feed.py** (44 lines): Build public/news_cams.json: the PUBLIC traffic cameras the SparrowMap News live view (/news) cycles.
   get 17, km 18, main 20, ok 29
-- **nightly_head.py** (120 lines): Nightly retrain of the police head from the review pen's verdicts (his yes, 12-12).
-  step 39, draws 53, main 75
+- **nightly_head.py** (134 lines): Nightly retrain of the police head from the review pen's verdicts (his yes, 12-12).
+  yield_disk 40, step 51, draws 67, main 89
 - **orbit_watch.py** (245 lines): Find aircraft that are CIRCLING, not passing through.
   hav 68, bearing 77, turn_total 85, analyse 103, poll 130, load 138, save 145, gov_registry 150, main 160
 - **ov_local.py** (48 lines): Open the officer review surface on this machine.
