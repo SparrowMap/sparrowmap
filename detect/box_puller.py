@@ -526,10 +526,20 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
         return _score_all(vid, args, src, is_local, pool)
 
 
+def _touch(path: Path) -> None:
+    try:
+        path.read_bytes()
+    except OSError:
+        pass            # the main loop judges a bad file, not this
+
+
 def _score_all(vid: VehicleIdentifier, args, src: Path, is_local: bool, pool) -> dict:
     import cv2
     import numpy as np
 
+    # The first open of a fresh file waits ~20 ms on the virus scan, a third of
+    # a cycle one by one (measured 12-22). Open them all at once here instead.
+    list(pool.map(_touch, src.iterdir()))
     metas = sorted(src.glob("*.json"))
 
     # 🚨 A PERSON'S CROP FIRST, AND ITS VERDICT SENT BEFORE THE FLEET'S.
