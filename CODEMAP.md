@@ -28,7 +28,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (332 code files; 0 without a purpose line)
+## Files (334 code files; 0 without a purpose line)
 
 
 ### ./
@@ -470,6 +470,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 45
 - **find_cameras.py** (115 lines): Find IP cameras on the local network and work out whether SparrowMap can use them.
   probe 44, banner 53, scan_host 66, main 74
+- **find_twin_cams.py** (126 lines): Find public cameras that two sources both list, and write tools/cam_twins.json.
+  key 37, metres 41, relayed_ref 46, edges 52, score 64, main 70, look 99
 - **fix_fabricated_spans.py** (150 lines): Repair spans that were never based on a road.
   ssh 53, main 120
 - **fix_mojibake.py** (136 lines): Repair UTF-8-that-was-read-as-cp1252 mojibake, and strip UTF-8 BOMs.
@@ -534,8 +536,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   measure 37, main 64
 - **proof_sheet.py** (154 lines): SUPERSEDED by the live /proof page. Kept only as a static export.
   build 64
-- **public_cams.py** (2883 lines): Feed SparrowMap from PUBLIC traffic cameras, at home, one process for many.
-  nyc_index 101, finland_index 123, austin_index 180, ontario_index 240, alabama_index 327, _castlerock_fetch 386, northcarolina_index 439, _build 487, illinois_index 603, arizona_index 668, idaho_index 685, _in_key_pws 753, _indiana_fetch 797, newyork_index 877, missouri_index 935, madrid_index 964, norway_index 1038, lyon_index 1093, manatee_index 1136, arcgis_index 1280, cached_index 1451, probe_key 1499, content_hash 1542, cmd_probe 1601, class NotModified 1704, fetch 1730, texas_index 1824, detect 1874, crop_b64 1920, load_state 1970, node_name_for 2003, cmd_tokens 2061, dedupe_index 2174, polled_index 2266, join_source 2305, last_good 2386, cmd_survey 2447, cmd_run 2508, send_full 2610, grab 2673
+- **public_cams.py** (2903 lines): Feed SparrowMap from PUBLIC traffic cameras, at home, one process for many.
+  nyc_index 101, finland_index 123, austin_index 180, ontario_index 240, alabama_index 327, _castlerock_fetch 386, northcarolina_index 439, _build 487, illinois_index 603, arizona_index 668, idaho_index 685, _in_key_pws 753, _indiana_fetch 797, newmexico_index 906, _lname 959, dgt_index 1001, estonia_index 1069, singapore_index 1114, kcscout_index 1164, seattle_index 1336, cached_index 1451, probe_key 1499, content_hash 1542, cmd_probe 1601, class NotModified 1704, fetch 1730, texas_index 1824, _iou 1909, crop_pair 1925, save_state 1979, ref_of 2029, cmd_rename 2114, dedupe_index 2188, polled_index 2286, join_source 2325, last_good 2406, cmd_survey 2467, cmd_run 2528, send_full 2630, grab 2693
 - **public_stats.py** (102 lines): The three figures on sparrowmap.com, computed from the live database.
   stats 40, main 77
 - **purge_bank_window.py** (79 lines): Drop training crops written while more than one detector was running.
@@ -586,8 +588,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   degrade 50, load_labelled 70, main 103
 - **resolution_train.py** (161 lines): Does TRAINING at low resolution rescue a camera set back from the road?
   degrade 41, load 60, groups_of 84, main 97, embed 116
-- **retire_dead_cams.py** (190 lines): Retire public cameras that measurement says can never produce a sighting.
-  main 41
+- **retire_dead_cams.py** (221 lines): Retire public cameras that measurement says can never produce a sighting.
+  twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
 - **review_bot.py** (377 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
@@ -642,6 +644,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 38
 - **test_calib.py** (134 lines): Does the ruler measure a car whose speed we already know?
   project 37, dash_edges 49, drive 61, main 79
+- **test_cam_twins.py** (52 lines): A camera two sources list is polled once, and the copy retires to the kept one.
+  cam 20, node 29
 - **test_classify.py** (65 lines): The case classifier, as cases a reader can check against a docket.
   main 52
 - **test_dashes.py** (178 lines): Can it find the lane dashes in a rendered road, and still get the speed?
