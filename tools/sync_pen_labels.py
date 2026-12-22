@@ -129,7 +129,8 @@ def parse_log(want: set, since: float = 0.0) -> dict:
     # Oldest first: the old single log, then the rotated files, then the live one.
     # The old single log ended 10-28 and is 1.4 GB: skip it when no verdict can be in it.
     old = [LOG] if LOG.exists() and LOG.stat().st_mtime > since - 3 * 86400 else []
-    for path in old + chain(ROT_LOG):
+    helper = ROT_LOG.with_name("box_puller.helper.log")    # the second copy, while a backlog drains
+    for path in old + chain(ROT_LOG) + chain(helper):
       # 8 MB reads: the text reader asks for 8 KB at a time, and on a busy disk
       # that made 170 MB of logs take an hour (12-21).
       with open(path, "rb", buffering=8 << 20) as f:

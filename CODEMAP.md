@@ -11,6 +11,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | sighting ingest from cameras | hub.py `Handler._ingest`; rate limits = hub.py `RATE` |
 | live map stream (SSE) | hub.py `class Feed`, `Handler._sse` |
 | what the public box may store / serve | mirror.py (`strip_sighting`, `may_store_image`, `route_allowed`) |
+| full-size picture of a published sighting | tools/public_cams.py `crop_pair`, `beat` -> fullhold.py (memory only) -> hub.py `/api/heartbeat/bulk` + `/api/sighting/fullres` -> review_api.py `fullres_bulk`, `attach_confirmed_photo` |
 | review queue, verdicts, publish after review | review_api.py (`queue`, `verdict`, `_publish`); page public/rv.html |
 | reviewer login / tokens | review_auth.py, operator_auth.py |
 | police auto-call rule (conf / margin) | detect/box_puller.py `MIN_CONF, MIN_MARGIN`; head bar = data/models/vehicle_head.npz `threshold` |

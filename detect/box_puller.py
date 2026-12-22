@@ -305,7 +305,9 @@ for n in names:
     except Exception:
         mine = False
     (first if mine else fleet).append(stem)
-fleet.sort(key=lambda x: (len(x), x))
+fleet.sort(key=lambda x: (len(x), x), reverse=len(sys.argv) > 3)
+if len(sys.argv) > 3:
+    first = []
 for stem in first + (fleet[:cap] if cap else fleet):
     print(stem + ".jpg")
     print(stem + ".json")
@@ -320,7 +322,8 @@ def _remote_tar(args) -> str:
     scored, so the inbox only grew and no later try could succeed either.
     """
     cap = args.limit or getattr(args, "fleet_chunk", 0)
-    return (f"python3 -c '{_PICK}' {args.remote} {int(cap)} 2>/dev/null | "
+    return (f"python3 -c '{_PICK}' {args.remote} {int(cap)}"
+            f"{' helper' if getattr(args, 'helper', False) else ''} 2>/dev/null | "
             f"tar -C {args.remote} --ignore-failed-read -cf - -T - 2>/dev/null || true")
 
 
@@ -756,6 +759,9 @@ def main() -> None:
                     help="fleet crops scored per cycle (~2 min); the rest wait "
                          "for the next pull so a driver's crop is never stuck "
                          "behind a whole fleet pass. 0 = all")
+    ap.add_argument("--helper", action="store_true",
+                    help="a second copy beside the main one while a backlog drains: "
+                         "newest fleet crops only, so the two never score the same crop")
     ap.add_argument("--log", metavar="PATH",
                     help="write to this file, rotated by size (rotlog.py), instead of "
                          "stdout. A shell redirect grew box_puller.log to 1.4 GB.")
