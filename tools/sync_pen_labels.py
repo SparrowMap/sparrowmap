@@ -154,6 +154,11 @@ def parse_log(want: set, since: float = 0.0) -> dict:
 
 
 _listing: dict = {}
+_until = float("inf")         # when the folder search must stop, also halfway a listing
+
+
+class OutOfTime(Exception):
+    pass
 
 
 def listing(day: str) -> list:
@@ -164,6 +169,8 @@ def listing(day: str) -> list:
         try:
             with os.scandir(d) as it:
                 for e in it:
+                    if time.time() > _until:       # one folder took over an hour on 12-21
+                        raise OutOfTime
                     if e.name.endswith(".json"):
                         rows.append((e.stat().st_mtime, e.name[:-5]))
         except FileNotFoundError:
@@ -241,7 +248,8 @@ def main() -> None:
     print(f"{len(easy):,} have a known file; {len(found):,} more appear in the puller log "
           f"({time.time() - t0:.0f}s)", flush=True)
     todo = sorted(easy) + sorted(found, reverse=True)
-    t_search = time.time()
+    global _until
+    _until = time.time() + args.search_minutes * 60
 
     def save_cache():
         if not args.dry_run:
@@ -261,11 +269,15 @@ def main() -> None:
         if jf is None or not jf.exists():
             jf = noted(sid, notes)
             if jf is None and sid in found:
-                if time.time() - t_search > args.search_minutes * 60:
+                if time.time() > _until:
                     late += 1
                     continue
                 ts = ts_of(sid, anchors)
-                jf = locate(sid, found[sid], ts) if ts else None
+                try:
+                    jf = locate(sid, found[sid], ts) if ts else None
+                except OutOfTime:
+                    late += 1
+                    continue
             if jf:
                 cache[str(sid)] = f"{jf.parent.name}/{jf.name}"
         if not jf:

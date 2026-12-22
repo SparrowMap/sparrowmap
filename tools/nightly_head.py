@@ -51,7 +51,7 @@ def yield_disk(p: subprocess.Popen) -> None:
 def step(cmd: list[str]) -> int:
     """Run one step below normal priority; -1 when BeamNG started and it was stopped."""
     print("===", " ".join(Path(c).name if os.sep in c else c for c in cmd[1:3]), flush=True)
-    p = subprocess.Popen([sys.executable, "-u", *cmd[1:]], cwd=ROOT,
+    p = subprocess.Popen([sys.executable, "-u", *cmd[1:]], cwd=ROOT, stdout=sys.stdout, stderr=sys.stderr,
                          creationflags=0x4000 | 0x08000000 if os.name == "nt" else 0)
     time.sleep(2)
     while p.poll() is None:
@@ -106,7 +106,7 @@ def main() -> int:
     line = {"day": day, "promoted": False}
     for name, cmd in (
             ("sync", ["py", "tools/sync_pen_labels.py", "--box", args.box, "--key", args.key,
-                      "--since", since, "--search-minutes", "60"]),
+                      "--since", since, "--search-minutes", "30"]),
             ("fit", ["py", "train/fit_local.py", "--versus-live", "--out", str(cand),
                      "--report", str(rep)])):
         code = step(cmd)

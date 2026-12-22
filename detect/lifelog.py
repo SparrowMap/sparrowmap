@@ -20,6 +20,7 @@ from detect import memguard
 
 LOGS = Path(__file__).resolve().parent.parent / "logs"
 MAX_BYTES = 2_000_000
+_say = None                  # run()'s writer, for note()
 
 
 def _gpu() -> str:
@@ -34,8 +35,16 @@ def _gpu() -> str:
     return ""
 
 
+def note(text: str) -> None:
+    """A line between START and END, for a state worth knowing later (waiting for the camera)."""
+    print(text, flush=True)
+    if _say:
+        _say(text)
+
+
 def run(main, name: str) -> None:
     """main(), with its start and its end on record. Exit codes and errors pass through unchanged."""
+    global _say
     try:
         LOGS.mkdir(exist_ok=True)
         path = LOGS / f"{name}.life.log"
@@ -53,6 +62,7 @@ def run(main, name: str) -> None:
         except Exception:                         # noqa: BLE001
             pass
 
+    _say = say
     faulthandler.enable(f)
     say("START")
     try:

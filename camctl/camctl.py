@@ -31,6 +31,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import select
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -978,6 +979,11 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             while True:
+                # Nothing is written while the camera gives no picture, so a viewer that left was
+                # never noticed: by 12-21 dead streams held every connection this server has and
+                # it answered "busy" to all, the detector included.
+                if select.select([self.connection], [], [], 0)[0] and not self.connection.recv(1024):
+                    return
                 j = CAM.jpeg
                 if j:
                     self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\n"

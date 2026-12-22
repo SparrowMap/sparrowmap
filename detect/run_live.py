@@ -157,13 +157,6 @@ def main() -> None:
     # Before anything expensive is loaded. See claim_single_instance.
     _lock = claim_single_instance(args.node)      # noqa: F841 - held for life
 
-    vid = None
-    if args.visual:
-        global VehicleIdentifier
-        from detect.vehicle_id import VehicleIdentifier
-        print("loading vehicle identifier...")
-        vid = VehicleIdentifier()
-
     # A bounded run keeps its evidence crops for review. An unbounded one must
     # not: at the observed traffic that is thousands of JPEGs a day written to
     # a folder nobody reads.
@@ -175,12 +168,30 @@ def main() -> None:
             old.unlink()
 
     print(f"opening {args.source}")
-    try:
-        grab = FrameGrabber(args.source).start()
-    except RuntimeError as exc:
-        raise SystemExit(str(exc))
+    # Before the models, and patiently. Until 12-22 a camera with no picture ended the program, and the
+    # launcher loaded 3 GB of models again only to end again, around the clock.
+    grab, tries = None, 0
+    while grab is None:
+        try:
+            grab = FrameGrabber(args.source).start()
+        except RuntimeError as exc:
+            if not forever:
+                raise SystemExit(str(exc))
+            if tries % 60 == 0:
+                lifelog.note(f"waiting for the camera: {exc}")
+            tries += 1
+            time.sleep(30)
+    if tries:
+        lifelog.note("the camera has a picture again")
     probe, _ = grab.latest(wait_for_new=False)
     print(f"  {probe.shape[1]}x{probe.shape[0]}  (latest-frame-wins reader)")
+
+    vid = None
+    if args.visual:
+        global VehicleIdentifier
+        from detect.vehicle_id import VehicleIdentifier
+        print("loading vehicle identifier...")
+        vid = VehicleIdentifier()
 
     print("loading models...")
     tracker, reader = VehicleTracker(), PlateReader()
