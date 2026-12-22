@@ -41,8 +41,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _dir 37, recent_count 42, save 54, listing 103, get 118, shot_bytes 128, close 133, sweep 159, _safe 196
 
 ### camctl/
-- **camctl.py** (1031 lines): SparrowMap Camera Control - a PTZ and imaging console for a USB camera.
-  class CameraBusy 140, class Camera 144, __init__ 168, _open 188, _call 242, _grab 254, open 315, crop 323, set_roi 341, get_all 360, set 375, set_mode 404, load_placement 419, save_placement 428, enroll_with_hub 438, _post 448, load_presets 500, save_presets 509, _already_judged 513, _live_confirms 535, class Handler 549, log_message 552, _send 555, _json 567, do_GET 570, do_POST 711, _stream 972, main 991
+- **camctl.py** (1037 lines): SparrowMap Camera Control - a PTZ and imaging console for a USB camera.
+  class CameraBusy 141, class Camera 145, __init__ 169, _open 189, _call 243, _grab 255, open 316, crop 324, set_roi 342, get_all 361, set 376, set_mode 405, load_placement 420, save_placement 429, enroll_with_hub 439, _post 449, load_presets 501, save_presets 510, _already_judged 514, _live_confirms 536, class Handler 550, log_message 553, _send 556, _json 568, do_GET 571, do_POST 712, _stream 973, main 997
 - **grid.html** (196 lines): page: Pick the police - SparrowMap
   Pick the police - SparrowMap 6, key 93, say 94, clearMsg 95, updateSel 96, render 101, fetchBatch 124, prefetch 128, applyBatch 133, load 148, save 161
 - **index.html** (754 lines): page: Camera Control - SparrowMap
@@ -114,8 +114,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   class _StillFile 57, __init__ 67, _stat 74, isOpened 81, read 84, release 98, class FrameGrabber 102, __init__ 110, _open 132, start 154, stop 169, __enter__ 174, __exit__ 177, _run 181, latest 214, age 237, report 242
 - **head.py** (193 lines): The trained head, at inference time.
   _stale 65, _fresh 93, _load 107, available 142, status 150, score 158, threshold 189
-- **lifelog.py** (71 lines): Write down why a long-running program ended: logs/<name>.life.log gets one line per start and per end.
-  _gpu 25, run 37, say 48
+- **lifelog.py** (81 lines): Write down why a long-running program ended: logs/<name>.life.log gets one line per start and per end.
+  _gpu 26, note 38, run 45, say 57
 - **memguard.py** (76 lines): Wait for free memory before loading something big, so one more program cannot run this PC out of memory.
   class _Status 25, free 31, room 42, wait 47, load 65
 - **no_pyarrow.py** (17 lines): Import this first to keep pyarrow out of the process: arrow.dll crashes it (0xc0000005) and nothing here needs it.
@@ -128,8 +128,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   model_path 69, _sha256 108, resolve_source 161, open_stream 178, redact 226, letterbox 241, iou 252, decode 262, crop_of 290, _looks_like_plate 364, class Plates 373, __init__ 377, read 387, legible_crop 435, hold_full 467, beat_loop 475, _nmea_deg 532, _gps_nmea 540, _gps_gpsd 573, start_gps 603, gps_fix 615, enroll 627, post 651, main 669
 - **review_bot.py** (363 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
   features 72, _sigmoid 81, class Model 85, __init__ 88, looks_like 153, class Memory 166, __init__ 173, add 189, set_human 198, set_bot 204, commit 210, get 213, meta 216, repeat 224, _root 269, _is_mobile 281, group_pending 287, judge 323, log_decision 355
-- **run_live.py** (1005 lines): The camera node. Watches a live stream until stopped.
-  ensure_signing_key 77, main 121, _sigint 211, _hold_fullres 490, _send_fullres 524, frame_usable 579, claim_single_instance 599, overlay_publish 661, overlay_loop 677, heartbeat_loop 703, evaluate 781, push_confirm 836, handle_pass 854, post_one 893
+- **run_live.py** (1016 lines): The camera node. Watches a live stream until stopped.
+  ensure_signing_key 77, main 121, _sigint 222, _hold_fullres 501, _send_fullres 535, frame_usable 590, claim_single_instance 610, overlay_publish 672, overlay_loop 688, heartbeat_loop 714, evaluate 792, push_confirm 847, handle_pass 865, post_one 904
 - **run_stills.py** (82 lines): Test plate localisation + OCR on real still photographs.
   main 27
 - **run_video.py** (175 lines): Run the real pipeline over a video file and report honestly.
@@ -621,8 +621,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   already_stripped 35, main 46
 - **support_page.py** (514 lines): Generate the public support / transparency page from the live database.
   stats 51, one 56, capacity 101, goals 148, costs 169, render 179, gauge 183, _monero_block 270, _page 283, main 476
-- **sync_pen_labels.py** (302 lines): Turn human review-pen verdicts into training labels, without walking the bank.
-  noted 70, ssh 86, fetch 93, ts_of 117, parse_log 127, listing 159, locate 177, main 209, save_cache 246
+- **sync_pen_labels.py** (314 lines): Turn human review-pen verdicts into training labels, without walking the bank.
+  noted 70, ssh 86, fetch 93, ts_of 117, parse_log 127, class OutOfTime 160, listing 164, locate 184, main 216, save_cache 254
 - **sync_review_labels.py** (189 lines): Turn review verdicts into training labels.
   ssh 46, fetch_verdicts 53, newest_per_target 78, sidecars_by_sighting 107, main 121
 - **test_air.js** (84 lines): Client-side contract for the tag-routed air (sparrowsend-air.js).
