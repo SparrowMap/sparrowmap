@@ -153,6 +153,14 @@ def main() -> int:
         assert link.joins_visits(n, sc), f"{n} is a good read"
     assert link.is_phone_number("0112", 65.0, 25.5) and link.is_phone_number("280", 40.4, -3.7)
     assert not link.is_phone_number("108", 65.0, 25.5) and not link.is_phone_number("4112", 30.3, -97.7)
+    # The published text names a number only when the read is solid.
+    f = {"place": "Austin, Texas", "lat": None, "lon": None, "size": (H, H)}
+    text = lambda *items: link.marking_of(f, list(items))["text"]  # noqa: E731
+    assert text(mid("5001", 0.79), mid("POLICE")) == "POLICE"
+    assert text(mid("5001", 1.0), mid("POLICE")) == "POLICE"
+    assert text(mid("5001", 1.0)) is None
+    assert text(mid("3856", 0.92), mid("POLICE")) == "POLICE · unit 3856"
+    assert text(mid("3856", 0.92)) == "number 3856"
     total = len(CASES) + len(AGENCY_CASES)
     print(f"\n{total - bad}/{total} pass")
     return 1 if bad else 0

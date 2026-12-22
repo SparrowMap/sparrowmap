@@ -79,7 +79,9 @@ DATA = REPO / "data" / "reid"
 #                a roof number inside the crop still counts.
 #   r12-visits   a shaky number read no longer joins separate visits, and the
 #                European emergency numbers are not unit numbers.
-REV = "r12-visits"
+#   r13-solid    the same test decides the wording: a shaky number is not
+#                printed in the markings, the trail reason or the trail name.
+REV = "r13-solid"
 
 # A number joins sightings from DIFFERENT visits (another camera, or later than
 # VISIT_GAP_S) only when the read is trustworthy. Checked by eye 2026-12-22: the
@@ -444,7 +446,10 @@ def marking_of(f: dict, items: list) -> dict:
     # it is a "unit"; without one it is a "number", because that is exactly
     # what is known - a number painted on a published government vehicle.
     # The photograph is on the row either way, so a reader can check it.
-    if unit: parts.append(f"unit {unit[0]}" if agency else f"number {unit[0]}")
+    # A shaky read names the wrong car (5061 published as "unit 5001"), so it is
+    # kept for same-visit linking below but never printed.
+    if unit and joins_visits(*unit):
+        parts.append(f"unit {unit[0]}" if agency else f"number {unit[0]}")
     # Colours only ride along with something READ. On their own they are a
     # k-means guess on a night crop ("black/brown" for a white Explorer) and
     # a markings row that says only that would teach readers to ignore it.
@@ -504,7 +509,9 @@ def main() -> None:
         for f in {x["id"]: x for p in pairs for x in p}.values():
             m = marks[f["id"]]
             _ev = (m.get("agency_word") or agency).upper()
-            why[f["id"]].append(f"unit number {n} read on the photo ({m['unit'][1]:.2f}), "
+            what = (f"unit number {n}" if joins_visits(*m["unit"])
+                    else "the same hard-to-read number")
+            why[f["id"]].append(f"{what} read on the photo ({m['unit'][1]:.2f}), "
                                 f"{_ev} livery, {region.replace('-', ' ').title()}")
             conf[f["id"]] = max(conf[f["id"]], min(0.9, 0.5 + 0.4 * m["unit"][1]))
             u_links += 1
@@ -549,12 +556,11 @@ def main() -> None:
             # sorted(): max() over a bare set breaks ties in hash order, which
             # changes every process, so a tie renamed the group on each run.
             r, a, n = max(sorted(set(unit_keys)), key=unit_keys.count)
-            name = f"u:{r}:{a.replace(' ', '-')}:{n}"
-            # Without a trustworthy read the number does not name one car, so
-            # two such visits must not meet under one name.
-            if not any(marks[f["id"]]["unit"] and marks[f["id"]]["unit"][0] == n
-                       and joins_visits(*marks[f["id"]]["unit"]) for f in members):
-                name += f":{members[0]['id']}"
+            # Without a trustworthy read the number does not name one car.
+            solid = any(marks[f["id"]]["unit"] and marks[f["id"]]["unit"][0] == n
+                        and joins_visits(*marks[f["id"]]["unit"]) for f in members)
+            name = (f"u:{r}:{a.replace(' ', '-')}:{n}" if solid
+                    else f"s:{members[0]['node_id']}:{members[0]['id']}")
         else:
             name = f"s:{members[0]['node_id']}:{members[0]['id']}"
         named[name] = members
