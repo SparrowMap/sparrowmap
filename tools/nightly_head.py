@@ -91,7 +91,7 @@ def main() -> int:
     line = {"day": day, "promoted": False}
     for name, cmd in (
             ("sync", ["py", "tools/sync_pen_labels.py", "--box", args.box, "--key", args.key,
-                      "--since", since]),
+                      "--since", since, "--search-minutes", "60"]),
             ("fit", ["py", "train/fit_local.py", "--versus-live", "--out", str(cand),
                      "--report", str(rep)])):
         code = step(cmd)

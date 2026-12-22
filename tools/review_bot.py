@@ -35,6 +35,7 @@ WHERE IT RUNS
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import os
@@ -113,6 +114,33 @@ def fetch_crops(args, sids: list, into: Path) -> None:
                         (into / Path(m.name).name).write_bytes(t.extractfile(m).read())
 
 
+CROP_FILES = DATA / "review_bot" / "crop_files.json"     # sid -> [bank file stem, sighting time]
+
+
+def note_files(sids: list, folder: Path, pen: dict) -> int:
+    """Remember which bank file each pen card is, for tools/sync_pen_labels.py.
+
+    The bank names a crop by the blake2b of its bytes (detect/bank.py) and the pen holds the
+    same bytes, so the name is known here for free. Without this note the nightly sync had to
+    list day folders of 500k files to find a crop: 25+ minutes EACH on the busy disk (12-21).
+    """
+    try:
+        known = json.loads(CROP_FILES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        known = {}
+    n = len(known)
+    for sid in sids:
+        f = folder / f"{sid}.jpg"
+        if f.exists():
+            known[str(sid)] = [hashlib.blake2b(f.read_bytes(), digest_size=8).hexdigest(),
+                               float((pen.get(str(sid)) or {}).get("ts") or time.time())]
+    if len(known) != n:
+        tmp = CROP_FILES.with_suffix(".tmp")
+        tmp.write_text(json.dumps(known), encoding="utf-8")
+        os.replace(tmp, CROP_FILES)
+    return len(known) - n
+
+
 def acts_on(m: str, rule: str) -> bool:
     """Does mode `m` send a "not" ruling made by `rule`? parked = the repeat rule only."""
     return m == "live" or (m == "parked" and rule == "repeat")
@@ -160,6 +188,7 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
     try:
         if new:
             fetch_crops(args, new, tmp)
+            note_files(new, tmp, box["pen"])
         for sid in sorted(new):
             f = tmp / f"{sid}.jpg"
             if not f.exists():

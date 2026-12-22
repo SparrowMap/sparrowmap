@@ -63,6 +63,26 @@ CROP = re.compile(r"^\s+#(\d+): ")
 CYCLE = re.compile(r"^pulled (\d+),.* at (\d\d):(\d\d):(\d\d)\s*$")
 
 
+# sid -> [stem, sighting time], written by tools/review_bot.py for every card it sees in the pen.
+CROP_FILES = DATA / "review_bot" / "crop_files.json"
+
+
+def noted(sid: int, notes: dict) -> Path | None:
+    """The card's bank file from the review bot's note: a few opens, no folder listing."""
+    if str(sid) not in notes:
+        return None
+    stem, ts = notes[str(sid)]
+    for add in (0, 1, 2, 3):                       # banked on the day it was pulled
+        day = (datetime.fromtimestamp(ts) + timedelta(days=add)).date().isoformat()
+        p = BANK / f"remote_{day}" / f"{stem}.json"
+        try:
+            if json.loads(p.read_text(encoding="utf-8")).get("sighting_id") == sid:
+                return p
+        except Exception:
+            continue
+    return None
+
+
 def ssh(args, py: str) -> str:
     cmd = (f"cd {args.remote} && .venv/bin/python3 - <<'EOF'\n{py}\nEOF")
     return subprocess.run(["ssh", "-i", args.key, "-o", "BatchMode=yes",
@@ -193,6 +213,9 @@ def main() -> None:
     ap.add_argument("--remote", default="/opt/sparrowmap")
     ap.add_argument("--since", default="2026-09-02")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--search-minutes", type=float, default=1e9,
+                    help="stop searching day folders after this long (cards the review bot "
+                         "noted need no search and are always done)")
     args = ap.parse_args()
     since = datetime.fromisoformat(args.since).timestamp()
 
@@ -200,10 +223,6 @@ def main() -> None:
     verdicts, anchors = fetch(args, since)
     print(f"{len(verdicts):,} sightings with a human verdict since {args.since}; "
           f"{len(anchors):,} time anchors", flush=True)
-    found = parse_log(set(verdicts), since)
-    print(f"{len(found):,} of them appear in the puller log "
-          f"({time.time() - t0:.0f}s)", flush=True)
-
     from tools import bank_index
     db = None if args.dry_run else bank_index.connect()
     try:
@@ -211,6 +230,18 @@ def main() -> None:
     except Exception:
         cache = {}
     print(f"{len(cache):,} crops already found by an earlier run", flush=True)
+    try:
+        notes = json.loads(CROP_FILES.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        notes = {}
+    # The cheap ones first, then the rest newest first, so a time limit drops the oldest.
+    easy = {s for s in verdicts if str(s) in cache or str(s) in notes}
+    rest = set(verdicts) - easy if args.search_minutes > 0 else set()
+    found = parse_log(rest, since) if rest else {}
+    print(f"{len(easy):,} have a known file; {len(found):,} more appear in the puller log "
+          f"({time.time() - t0:.0f}s)", flush=True)
+    todo = sorted(easy) + sorted(found, reverse=True)
+    t_search = time.time()
 
     def save_cache():
         if not args.dry_run:
@@ -218,18 +249,23 @@ def main() -> None:
             tmp.write_text(json.dumps(cache), encoding="utf-8")
             os.replace(tmp, CACHE)
 
-    applied = same = missing = conflict = 0
-    for n, (sid, info) in enumerate(sorted(found.items())):
+    applied = same = missing = conflict = late = 0
+    for n, sid in enumerate(todo):
         if n % 250 == 0:
-            print(f"  {n:,}/{len(found):,}  applied {applied:,}  already {same:,}  "
+            print(f"  {n:,}/{len(todo):,}  applied {applied:,}  already {same:,}  "
                   f"missing {missing:,}  ({time.time() - t0:.0f}s)", flush=True)
             save_cache()
             if db:
                 db.commit()
         jf = BANK / cache[str(sid)] if str(sid) in cache else None
         if jf is None or not jf.exists():
-            ts = ts_of(sid, anchors)
-            jf = locate(sid, info, ts) if ts else None
+            jf = noted(sid, notes)
+            if jf is None and sid in found:
+                if time.time() - t_search > args.search_minutes * 60:
+                    late += 1
+                    continue
+                ts = ts_of(sid, anchors)
+                jf = locate(sid, found[sid], ts) if ts else None
             if jf:
                 cache[str(sid)] = f"{jf.parent.name}/{jf.name}"
         if not jf:
@@ -257,7 +293,8 @@ def main() -> None:
     if db:
         db.commit()
     print(f"\napplied {applied:,}, already done {same:,}, crop not found "
-          f"{missing:,}, kept a different human label {conflict:,}"
+          f"{missing:,}, kept a different human label {conflict:,}, "
+          f"left for another run {late:,}"
           f"{' (dry run)' if args.dry_run else ''}  in {time.time() - t0:.0f}s")
 
 
