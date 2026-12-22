@@ -26,11 +26,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
 from pathlib import Path
 
+# The heavy libraries from the fast disk when a copy is there: off the busy data
+# disk the import alone ran past 30 minutes (12-22) and the run was killed.
+_FAST_LIBS = Path(os.environ.get("SPARROW_FAST_LIBS", "C:/sparrow_libs"))
+if (_FAST_LIBS / "open_clip").is_dir():
+    sys.path.insert(0, str(_FAST_LIBS))
+    os.environ.setdefault("HF_HUB_OFFLINE", "1")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from detect import no_pyarrow  # noqa: E402,F401  (before anything that loads pandas: arrow.dll crash)
 

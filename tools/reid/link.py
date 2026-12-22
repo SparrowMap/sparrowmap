@@ -9,7 +9,12 @@ Output: data/reid/tags.json for tools/reid/apply.py to write on the box.
 
 THE RULES, in the order a reader could check them against the photo:
 
-  U  UNIT NUMBER. Both crops carry the same 2-4 digit number read at >= 0.6,
+  N  SAME NUMBER, NEAR BY. The same 4-5 digit number read solidly on both, the
+     cameras within MAX_KM (50 miles): one car, agency word or not (Matthew's
+     rule, 2026-12-22). A different agency or a different painted town breaks
+     it. Further apart needs the same agency word AND the same painted town.
+
+  U  UNIT NUMBER, 2-3 digits or a shaky read. Both crops carry the same number,
      both carry an agency word (POLICE / SHERIFF / ...) that agrees, and they
      are in the same region (same state, or the same 1-degree cell when the
      town is unknown). "312" in Austin and "312" in Columbus are two cars.
@@ -41,6 +46,7 @@ import difflib
 import json
 import math
 import re
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -81,7 +87,10 @@ DATA = REPO / "data" / "reid"
 #                European emergency numbers are not unit numbers.
 #   r13-solid    the same test decides the wording: a shaky number is not
 #                printed in the markings, the trail reason or the trail name.
-REV = "r13-solid"
+#   r14-near     a solid 4-5 digit number links cameras within 50 miles without
+#                an agency word; the reason lists the marks that agreed. A
+#                camera's burned-in date (14/11 read as "1411") is not a number.
+REV = "r14-near"
 
 # A number joins sightings from DIFFERENT visits (another camera, or later than
 # VISIT_GAP_S) only when the read is trustworthy. Checked by eye 2026-12-22: the
@@ -392,6 +401,88 @@ def region_of(f: dict) -> str:
     return f"cell{int(f['lat'])}_{int(f['lon'])}"
 
 
+# Words that do not contradict each other: a STATE POLICE car cropped to POLICE,
+# a trooper's car that also says HIGHWAY PATROL. 911 says nothing about who.
+_STATE = {"state police", "trooper", "highway patrol", "public safety"}
+
+
+def agencies_clash(a: dict, b: dict) -> bool:
+    """Do two markings name two different agencies?"""
+    x, y = (m["agency"] if m["agency_word"] != "911" else None for m in (a, b))
+    if not x or not y or x == y:
+        return False
+    return not ({x, y} <= _STATE | {"police"} and ({x, y} & _STATE))
+
+
+def _town(m: dict) -> str | None:
+    return re.sub(r"^(city|town|village) of ", "", m["city"].lower()) if m["city"] else None
+
+
+def same_car(fa: dict, ma: dict, fb: dict, mb: dict) -> bool:
+    """Two solid reads of one 4-5 digit number: is it one car?"""
+    ta, tb = _town(ma), _town(mb)
+    if agencies_clash(ma, mb) or (ta and tb and ta != tb):
+        return False
+    if km((fa["lat"], fa["lon"]), (fb["lat"], fb["lon"])) <= MAX_KM:
+        return True
+    return bool(ma["agency"] and ma["agency"] == mb["agency"] and ta and ta == tb)
+
+
+def number_groups(rows: list, marks: dict) -> list[list]:
+    """Split the solid reads of one number into cars. Everyone in a group is
+    checked against its FIRST read for distance and against all for a clash."""
+    groups: list[list] = []
+    for f in sorted(rows, key=lambda f: f["ts"]):
+        m = marks[f["id"]]
+        for g in groups:
+            if same_car(g[0], marks[g[0]["id"]], f, m) and not any(
+                    agencies_clash(marks[x["id"]], m) or
+                    (_town(m) and _town(marks[x["id"]]) not in (None, _town(m))) for x in g):
+                g.append(f)
+                break
+        else:
+            groups.append([f])
+    return groups
+
+
+def group_reason(n: str, group: list, marks: dict) -> str:
+    """The marks that agree, in words a reader can check on the photos."""
+    cams = {f["node_id"]: f for f in group}
+    out = [f"the same number {n} is read on all {len(group)} photos" if len(group) > 2
+           else f"the same number {n} is read on both photos"]
+    if len(cams) > 1:
+        c = list(cams.values())
+        far = max(km((a["lat"], a["lon"]), (b["lat"], b["lon"])) for a in c for b in c) / 1.609
+        out.append(f"{len(cams)} cameras within {max(1, math.ceil(far))} mile"
+                   f"{'s' if far > 1 else ''}")
+    else:
+        out.append("same camera")
+    ag = [(marks[f["id"]]["agency_word"] or "").upper() for f in group]
+    ag = [a for a in ag if a]
+    if ag:
+        out.append(f"{max(sorted(set(ag)), key=ag.count)} read on "
+                   + ("each" if len(ag) == len(group) else f"{len(ag)} of {len(group)}"))
+    else:
+        out.append("no agency word readable")
+    towns = {marks[f["id"]]["city"] for f in group} - {None}
+    if len(towns) == 1:
+        out.append(f"painted town {towns.pop()}")
+    return ", ".join(out)
+
+
+def is_burned_date(n: str, box, size, ts) -> bool:
+    """14/11 burned into the bottom of a frame on 14 November reads as "1411"."""
+    if len(n) != 4 or not ts or not size or not size[1]:
+        return False
+    if 0.2 * size[1] < (box[1] + box[3]) / 2 < 0.8 * size[1]:
+        return False
+    for h in (-12, 0, 12):      # the camera's own clock is local
+        d = time.gmtime(ts + h * 3600)
+        if n in (f"{d.tm_mday:02d}{d.tm_mon:02d}", f"{d.tm_mon:02d}{d.tm_mday:02d}"):
+            return True
+    return False
+
+
 class DSU:
     def __init__(self): self.p = {}
     def find(self, x):
@@ -411,7 +502,9 @@ def marking_of(f: dict, items: list) -> dict:
     """
     agency, asc, agency_word = agency_of(items)
     city = city_of(items, f.get("place"), f.get("lat"), f.get("lon"))
-    units = [u for u in units_of(items, f.get("size"))
+    plain = items if agency else [
+        t for t in items if not is_burned_date(re.sub(r"\D", "", t[0]), t[2], f.get("size"), f.get("ts"))]
+    units = [u for u in units_of(plain, f.get("size"))
              if not is_phone_number(u[0], f.get("lat"), f.get("lon"))]
     unit = max(units, key=lambda u: u[1]) if units else None
     parts = []
@@ -479,6 +572,24 @@ def main() -> None:
     why = defaultdict(list)          # id -> reasons
     conf = defaultdict(float)
 
+    # ---- rule N: the same solid 4-5 digit number near by --------------------
+    by_num = defaultdict(list)
+    for f in feats:
+        u = marks[f["id"]]["unit"]
+        if u and len(u[0]) >= 4 and joins_visits(*u):
+            by_num[u[0]].append(f)
+    n_links = 0
+    for n, rows in by_num.items():
+        for group in number_groups(rows, marks):
+            if len(group) < 2:
+                continue
+            text = group_reason(n, group, marks)
+            for f in group:
+                dsu.union(group[0]["id"], f["id"])
+                why[f["id"]].append(text)
+                conf[f["id"]] = max(conf[f["id"]], min(0.9, 0.5 + 0.4 * marks[f["id"]]["unit"][1]))
+                n_links += 1
+
     # ---- rule U: unit number -----------------------------------------------
     by_key = defaultdict(list)
     for f in feats:
@@ -492,7 +603,7 @@ def main() -> None:
         group.sort(key=lambda f: f["ts"])
         # Good reads all join the first good read; a shaky one only joins the
         # sighting just before it at the same camera, in the same visit.
-        good = [f for f in group if joins_visits(n, marks[f["id"]]["unit"][1])]
+        good = [f for f in group if len(n) < 4 and joins_visits(n, marks[f["id"]]["unit"][1])]
         anchor = good[0] if good else None
         last_at = {}
         pairs = []
@@ -501,13 +612,15 @@ def main() -> None:
             if prev and f["ts"] - prev["ts"] <= VISIT_GAP_S:
                 pairs.append((prev, f))
             last_at[f["node_id"]] = f
-            if (anchor and f is not anchor and joins_visits(n, marks[f["id"]]["unit"][1])
+            if (anchor and f is not anchor and len(n) < 4 and joins_visits(n, marks[f["id"]]["unit"][1])
                     and km((anchor["lat"], anchor["lon"]), (f["lat"], f["lon"])) <= MAX_KM):
                 pairs.append((anchor, f))
         for a, b in pairs:
             dsu.union(a["id"], b["id"])
         for f in {x["id"]: x for p in pairs for x in p}.values():
             m = marks[f["id"]]
+            if len(n) >= 4 and why[f["id"]]:
+                continue            # rule N already said why
             _ev = (m.get("agency_word") or agency).upper()
             what = (f"unit number {n}" if joins_visits(*m["unit"])
                     else "the same hard-to-read number")
@@ -550,8 +663,10 @@ def main() -> None:
         if len(members) < 2:
             continue
         members.sort(key=lambda f: f["ts"])
-        unit_keys = [(region_of(f), marks[f["id"]]["agency"], marks[f["id"]]["unit"][0])
-                     for f in members if marks[f["id"]]["unit"] and marks[f["id"]]["agency"]]
+        unit_keys = [(region_of(f), marks[f["id"]]["agency"] or "number", marks[f["id"]]["unit"][0])
+                     for f in members if marks[f["id"]]["unit"]
+                     and (marks[f["id"]]["agency"] or (len(marks[f["id"]]["unit"][0]) >= 4
+                                                       and joins_visits(*marks[f["id"]]["unit"])))]
         if unit_keys:
             # sorted(): max() over a bare set breaks ties in hash order, which
             # changes every process, so a tie renamed the group on each run.
@@ -563,6 +678,8 @@ def main() -> None:
                     else f"s:{members[0]['node_id']}:{members[0]['id']}")
         else:
             name = f"s:{members[0]['node_id']}:{members[0]['id']}"
+        if name in named:           # two cars, one number, one state
+            name += f":{members[0]['id']}"
         named[name] = members
         for f in members:
             tags.append({"id": f["id"], "tag": name, "conf": round(conf[f["id"]] or 0.6, 2),
@@ -587,7 +704,7 @@ def main() -> None:
     print(f"{len(feats)} sightings from {len(cams)} cameras")
     print(f"agency word read on {n_ag} ({100 * n_ag / len(feats):.0f}%), "
           f"unit number on {n_un} ({100 * n_un / len(feats):.0f}%), markings written for {len(markings)}")
-    print(f"links: {u_links} by unit number, {s_links} same-camera stays")
+    print(f"links: {n_links} by near number, {u_links} by unit number, {s_links} same-camera stays")
     print(f"groups: {len(named)} (covering {len(tags)} sightings); "
           f"{len(multi)} span more than one camera - those are the real trails")
     for k, v in sorted(named.items(), key=lambda kv: -len(kv[1]))[:args.show]:

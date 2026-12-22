@@ -161,6 +161,24 @@ def main() -> int:
     assert text(mid("5001", 1.0)) is None
     assert text(mid("3856", 0.92), mid("POLICE")) == "POLICE · unit 3856"
     assert text(mid("3856", 0.92)) == "number 3856"
+    # Rule N: a solid 4-5 digit number within 50 miles is one car (2026-12-22).
+    def car(items, lat=30.27, lon=-97.74, ts=0, size=(H, H)):
+        f = {"id": id(items), "node_id": str(lat), "place": None, "lat": None, "lon": None, "size": size, "ts": ts}
+        return dict(f, lat=lat, lon=lon), link.marking_of(f, items)
+    a, near, far = car([mid("3824")]), car([mid("3824"), mid("POLICE")], 30.3), car([mid("3824"), mid("POLICE")], 40.0)
+    sher = car([mid("3824"), mid("SHERIFF")], 30.3)
+    town = [mid("3824"), mid("POLICE"), mid("CITY OF LINDEN")]
+    assert link.same_car(*a, *near) and not link.same_car(*a, *far) and not link.same_car(*near, *far)
+    assert not link.same_car(*near, *sher) and link.same_car(*a, *sher)
+    assert link.same_car(*car(town), *car(list(town), 40.0))
+    assert not link.same_car(*car(town), *car([mid("3824"), mid("TOWN OF FENTON")]))
+    assert not link.agencies_clash(car([mid("STATE POLICE")])[1], car([mid("POLICE")])[1])
+    rows = [a, near, sher]
+    assert [len(g) for g in link.number_groups([r[0] for r in rows], {r[0]["id"]: r[1] for r in rows})] == [2, 1]
+    # 14/11 burned into the bottom of a frame on 14 November is a date
+    nov14 = 1794684370
+    assert car([["1411", 0.9, [100, 165, 180, 190]]], ts=nov14)[1]["unit"] is None
+    assert car([mid("1411")], ts=nov14)[1]["unit"] and car([["1411", 0.9, [100, 165, 180, 190]]], ts=nov14 + 9e6)[1]["unit"]
     total = len(CASES) + len(AGENCY_CASES)
     print(f"\n{total - bad}/{total} pass")
     return 1 if bad else 0
