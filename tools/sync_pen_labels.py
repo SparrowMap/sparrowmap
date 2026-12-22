@@ -112,8 +112,11 @@ def parse_log(want: set, since: float = 0.0) -> dict:
     # The old single log ended 10-28 and is 1.4 GB: skip it when no verdict can be in it.
     old = [LOG] if LOG.exists() and LOG.stat().st_mtime > since - 3 * 86400 else []
     for path in old + chain(ROT_LOG):
-      with open(path, "r", encoding="utf-8", errors="replace") as f:
-        for line in f:
+      # 8 MB reads: the text reader asks for 8 KB at a time, and on a busy disk
+      # that made 170 MB of logs take an hour (12-21).
+      with open(path, "rb", buffering=8 << 20) as f:
+        for raw in f:
+            line = raw.decode("utf-8", "replace").replace("\r\n", "\n")
             m = CROP.match(line)
             if m:
                 cur.append(int(m.group(1)))
