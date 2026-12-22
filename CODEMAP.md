@@ -27,7 +27,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (327 code files; 0 without a purpose line)
+## Files (328 code files; 0 without a purpose line)
 
 
 ### ./
@@ -94,8 +94,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **__init__.py** (1 lines): detect: the on-box vehicle detector package (see detect/*.py).
 - **bank.py** (415 lines): Keep every vehicle the node sees, so the system can eventually LEARN.
   _day_dir 59, bank_remote 65, bank_pass 105, _day_dirs 216, _find_sidecar 229, note_not_posted 253, link_sighting 287, sidecar 306, sighting_index 324, find_by_sighting 357, label_by_sighting 362, usage 382, prune 397
-- **box_puller.py** (843 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
-  _is_his_game 89, his_game_running 101, class _GameGate 121, __init__ 125, running 129, wait_while_game 139, _remember 228, _recall 241, class BoxUnreachable 255, pull 265, apply_verdict 329, run_once 360, _run_once 386, _rank 413, main 635, report 768
+- **box_puller.py** (879 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
+  _is_his_game 90, his_game_running 102, class _GameGate 122, __init__ 126, running 130, wait_while_game 140, draw_p 211, _remember 250, _recall 263, class BoxUnreachable 277, pull 287, apply_verdict 351, run_once 382, _run_once 408, _rank 435, main 671, report 804
 - **calib.py** (304 lines): Turn a camera's own road markings into a ruler, and a track into a speed.
   class Calibration 77, metres 92, project 98, usable 102, _fit_projective 106, _solve3 121, fit 138, _walk 184, speed 227
 - **calibrate.py** (177 lines): Measure the visual signals against locally labelled frames.
@@ -286,8 +286,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   RF Beta - SparrowMap 6
 - **rv-admin.html** (380 lines): page: SparrowMap · Reviewer tokens
   SparrowMap · Reviewer tokens 6, api 207, show 217, toast 221, copy 227, fallbackCopy 233, ago 239, esc 247, boot 250, opLogin 257, loadNodes 272, selectedNodes 284, generate 290, scopeChip 314, loadTokens 327, revoke 349
-- **rv.html** (1668 lines): page: SparrowMap · Review
-  SparrowMap · Review 6, loadWallet 397, saveWallet 398, api 401, toast 439, ago 446, working 521, addToken 532, scoped 632, activeEntries 635, buildSwitch 639, renderTokList 662, openManage 690, loadQueue 694, loadCrop 732, setPhoto 749, showCrop 759, cleanup 767, render 793, loadQueueExhausted 858, hiddenLine 892, loadRejected 904, scheduleIdlePoll 986, sendVerdict 998, undo 1038, afterAdd 1062, scopeNote 1074, paintCrop 1194, clearCrop 1207, down 1222, move 1227, nodeKey 1273, fetchMyTokens 1280, dressHeader 1350, showFeedback 1376, probeApprovals 1430, drawProgress 1472, loadProgress 1491, keyFromDevice 1539, pruneDeadTokens 1564
+- **rv.html** (1671 lines): page: SparrowMap · Review
+  SparrowMap · Review 6, loadWallet 397, saveWallet 398, api 401, toast 439, ago 446, working 521, addToken 532, scoped 632, activeEntries 635, buildSwitch 639, renderTokList 662, openManage 690, loadQueue 694, loadCrop 732, setPhoto 749, showCrop 759, cleanup 767, render 793, loadQueueExhausted 861, hiddenLine 895, loadRejected 907, scheduleIdlePoll 989, sendVerdict 1001, undo 1041, afterAdd 1065, scopeNote 1077, paintCrop 1197, clearCrop 1210, down 1225, move 1230, nodeKey 1276, fetchMyTokens 1283, dressHeader 1353, showFeedback 1379, probeApprovals 1433, drawProgress 1475, loadProgress 1494, keyFromDevice 1542, pruneDeadTokens 1567
 - **send-sw.js** (73 lines): Sparrow Send service worker. Scoped to /send (registered with {scope:'/send'})
 - **send.html** (1601 lines): page: Sparrow Send
   Sparrow Send 6, applyIcons 490, ub64u 506, mkKeys 515, finishID 527, mailboxOf 542, resolveHandle 560, deriveKek 590, getContacts 625, hKey 628, getRat 631, idb 642, idbDel 651, ratForSend 658, body 670, seenMid 713, crossLaneShown 730, setAirCur 759, airRecent 762, meshRecent 766, airPut 776, rekeyOk 803, meshSendRekey 841, meshSendAck 911, poll 959, renderContacts 1039, isUnread 1060, renderConvList 1076, openChat 1110, scrollBottom 1131, drawMsgs 1149, esc 1182, downscale 1203, revealInPanel 1317, stopScan 1371, ensureReverb 1405, _bell 1429, urlB64ToU8 1467, keepFocusedVisible 1527, closePanels 1543
@@ -322,8 +322,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   payload 51, send 64, main 79
 - **qr.py** (96 lines): QR codes for camera keys.
   png 43, _selftest 58
-- **review_api.py** (1194 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
-  _pen_meta 34, fullres_keep 44, _score 79, head_rejected 88, bot_rejected 121, _group_root 132, _group_members 160, _settle_group 175, queue 217, crop_bytes 339, contributed 366, is_trusted 403, retracted 438, delete_retracted_photo 457, retracted_photo_bytes 481, park_reported 496, _flags 547, _flag_reason 554, _flag_note 561, hold_photo 568, may_fix 623, held_queue 636, held_photo_bytes 671, _drop_file 684, fix_photo 697, may_touch 781, _delete_pen 802, tighten 815, _publish 862, attach_confirmed_photo 901, verdict 994, is_operator 1078, _mine 1091, approved 1098, reverse 1120, feedback 1151, feedback_ack 1162, feedback_photo_bytes 1167, issue_token 1183, revoke_token 1189
+- **review_api.py** (1196 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
+  _pen_meta 34, fullres_keep 44, _score 79, head_rejected 88, bot_rejected 122, _group_root 133, _group_members 161, _settle_group 176, queue 218, crop_bytes 341, contributed 368, is_trusted 405, retracted 440, delete_retracted_photo 459, retracted_photo_bytes 483, park_reported 498, _flags 549, _flag_reason 556, _flag_note 563, hold_photo 570, may_fix 625, held_queue 638, held_photo_bytes 673, _drop_file 686, fix_photo 699, may_touch 783, _delete_pen 804, tighten 817, _publish 864, attach_confirmed_photo 903, verdict 996, is_operator 1080, _mine 1093, approved 1100, reverse 1122, feedback 1153, feedback_ack 1164, feedback_photo_bytes 1169, issue_token 1185, revoke_token 1191
 - **review_auth.py** (311 lines): Reviewer access: many trusted people, each with their own revocable token.
   _hash 42, issue 47, revoke 57, has_own_token 61, ensure_own_token 69, listing 83, _presented 88, _node_for_key 104, identify 135, ensure_pool_token 213, reissue 251, login_value 297, cookie_header 305
 
@@ -394,8 +394,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **beta.py** (188 lines): Run the contributor beta from the desktop.
   ssh 40, box_py 52, cmd_setup 61, cmd_invite 77, cmd_revoke 97, cmd_tokens 109, api 121, cmd_board 137, main 169
 - **beta_setup.sh** (141 lines): Stand up (or refresh) the contributor beta on the live box. Idempotent.
-- **box_publish.py** (359 lines): Handle head-scored contributor crops on the public mirror.
-  _inbox_paths 49, _review_paths 53, _delete 57, _attach_snap 62, review_one 88, publish_one 134, reject_one 177, discard_one 210, _rewrite_meta 239, bot_one 252, bot_sweep 290, main 325, run 336
+- **box_publish.py** (360 lines): Handle head-scored contributor crops on the public mirror.
+  _inbox_paths 49, _review_paths 53, _delete 57, _attach_snap 62, review_one 88, publish_one 135, reject_one 178, discard_one 211, _rewrite_meta 240, bot_one 253, bot_sweep 291, main 326, run 337
 - **box_retract.py** (59 lines): Retract published sightings on the public mirror, by id.
   list_published 24, main 40
 - **box_review.py** (109 lines): The human gate for contributor government-calls, on the public mirror.
@@ -503,6 +503,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 26
 - **news_feed.py** (44 lines): Build public/news_cams.json: the PUBLIC traffic cameras the SparrowMap News live view (/news) cycles.
   get 17, km 18, main 20, ok 29
+- **nightly_head.py** (118 lines): Nightly retrain of the police head from the review pen's verdicts (his yes, 12-12).
+  step 38, draws 52, main 74
 - **orbit_watch.py** (245 lines): Find aircraft that are CIRCLING, not passing through.
   hav 68, bearing 77, turn_total 85, analyse 103, poll 130, load 138, save 145, gov_registry 150, main 160
 - **ov_local.py** (48 lines): Open the officer review surface on this machine.
@@ -615,8 +617,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   already_stripped 35, main 46
 - **support_page.py** (514 lines): Generate the public support / transparency page from the live database.
   stats 51, one 56, capacity 101, goals 148, costs 169, render 179, gauge 183, _monero_block 270, _page 283, main 476
-- **sync_pen_labels.py** (259 lines): Turn human review-pen verdicts into training labels, without walking the bank.
-  ssh 66, fetch 73, ts_of 97, parse_log 107, listing 134, locate 152, main 184, save_cache 210
+- **sync_pen_labels.py** (262 lines): Turn human review-pen verdicts into training labels, without walking the bank.
+  ssh 66, fetch 73, ts_of 97, parse_log 107, listing 136, locate 154, main 186, save_cache 212
 - **sync_review_labels.py** (189 lines): Turn review verdicts into training labels.
   ssh 46, fetch_verdicts 53, newest_per_target 78, sidecars_by_sighting 107, main 121
 - **test_air.js** (84 lines): Client-side contract for the tag-routed air (sparrowsend-air.js).
@@ -707,8 +709,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   file_key 36, embed_dir 40, _flush 112, main 124
 - **fit.py** (147 lines): Train the classifier head, and report the numbers that actually decide.
   load_public 44, load_local 55, pr_curve 78, main 91
-- **fit_local.py** (694 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
-  _trainable 180, _labelled_paths 229, load 248, pass_groups 337, pr 365, main 375, recall_at 503
+- **fit_local.py** (782 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
+  _trainable 184, _labelled_paths 233, load 252, pass_groups 342, pr 370, live_cutoff 380, fit_scores 388, pen_holdout 398, main 417, recall_at 562
 - **fit_review_bot.py** (384 lines): Fit the review bot's pen model from its own memory, and measure it on a later slice of the pen.
   load_rows 52, fit 65, predict 83, oof 92, pick_bar 100, category_vectors 109, save 157, replay 168, confusion 235, main 264
 - **ingest_scraped.py** (184 lines): Turn scraped agency photographs into crops a human can label.
