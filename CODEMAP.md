@@ -583,8 +583,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 41
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (346 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 66, ssh 74, read_box 83, fetch_crops 104, acts_on 116, standing_send 121, his_game_running 134, one_pass 142, report 267, main 285
+- **review_bot.py** (375 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 67, ssh 75, read_box 84, fetch_crops 105, note_files 120, acts_on 144, standing_send 149, his_game_running 162, one_pass 170, report 296, main 314
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -617,8 +617,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   already_stripped 35, main 46
 - **support_page.py** (514 lines): Generate the public support / transparency page from the live database.
   stats 51, one 56, capacity 101, goals 148, costs 169, render 179, gauge 183, _monero_block 270, _page 283, main 476
-- **sync_pen_labels.py** (262 lines): Turn human review-pen verdicts into training labels, without walking the bank.
-  ssh 66, fetch 73, ts_of 97, parse_log 107, listing 136, locate 154, main 186, save_cache 212
+- **sync_pen_labels.py** (302 lines): Turn human review-pen verdicts into training labels, without walking the bank.
+  noted 70, ssh 86, fetch 93, ts_of 117, parse_log 127, listing 159, locate 177, main 209, save_cache 246
 - **sync_review_labels.py** (189 lines): Turn review verdicts into training labels.
   ssh 46, fetch_verdicts 53, newest_per_target 78, sidecars_by_sighting 107, main 121
 - **test_air.js** (84 lines): Client-side contract for the tag-routed air (sparrowsend-air.js).
