@@ -95,8 +95,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **__init__.py** (1 lines): detect: the on-box vehicle detector package (see detect/*.py).
 - **bank.py** (415 lines): Keep every vehicle the node sees, so the system can eventually LEARN.
   _day_dir 59, bank_remote 65, bank_pass 105, _day_dirs 216, _find_sidecar 229, note_not_posted 253, link_sighting 287, sidecar 306, sighting_index 324, find_by_sighting 357, label_by_sighting 362, usage 382, prune 397
-- **box_puller.py** (952 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
-  _is_his_game 90, his_game_running 102, class _GameGate 122, __init__ 126, running 130, wait_while_game 140, draw_p 211, _remember 250, _recall 263, class BoxUnreachable 277, _remote_tar 317, pull 330, apply_verdict 394, run_once 425, _run_once 451, _rank 478, new_code 714, main 737, report 873
+- **box_puller.py** (1018 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
+  _use_fast_torch 64, _is_his_game 111, his_game_running 123, class _GameGate 143, __init__ 147, running 151, wait_while_game 161, draw_p 232, _remember 271, _recall 284, class BoxUnreachable 298, _remote_tar 338, pull 351, apply_verdict 415, run_once 446, _bank_scored 475, _score_ahead 497, _run_once 517, _score_all 526, _rank 553, new_code 780, main 803, report 939
 - **calib.py** (304 lines): Turn a camera's own road markings into a ruler, and a track into a speed.
   class Calibration 77, metres 92, project 98, usable 102, _fit_projective 106, _solve3 121, fit 138, _walk 184, speed 227
 - **calibrate.py** (177 lines): Measure the visual signals against locally labelled frames.
@@ -143,8 +143,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _car 33, with_bar 39, blue_car_with_tail_light 53, sky_over_red_car 61, main 68
 - **test_vehicle_id.py** (92 lines): Can we identify police vehicles by sight, with no plate?
   main 32
-- **vehicle_id.py** (309 lines): Identify police / government / emergency vehicles BY SIGHT, no plate needed.
-  class VehicleIdentifier 83, __init__ 86, classify 107, gov_call 200, evidence 240, get 305
+- **vehicle_id.py** (317 lines): Identify police / government / emergency vehicles BY SIGHT, no plate needed.
+  class VehicleIdentifier 83, __init__ 86, classify 107, classify_many 113, _verdict 127, gov_call 208, evidence 248, get 313
 - **visual.py** (417 lines): SparrowMap - visual signals for the police/civilian classifier.
   _plate_bar_mask 122, push_bumper 141, pillar_spotlight 221, signals 277, _compactness 345, arbitrate 365, available 399
 
@@ -534,8 +534,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   measure 37, main 64
 - **proof_sheet.py** (154 lines): SUPERSEDED by the live /proof page. Kept only as a static export.
   build 64
-- **public_cams.py** (2865 lines): Feed SparrowMap from PUBLIC traffic cameras, at home, one process for many.
-  nyc_index 101, finland_index 123, austin_index 180, ontario_index 240, alabama_index 327, _castlerock_fetch 386, northcarolina_index 439, _build 487, illinois_index 603, arizona_index 668, idaho_index 685, _in_key_pws 753, _indiana_fetch 797, newyork_index 877, missouri_index 935, madrid_index 964, norway_index 1038, lyon_index 1093, manatee_index 1136, arcgis_index 1284, cached_index 1433, probe_key 1481, content_hash 1524, cmd_probe 1583, class NotModified 1686, fetch 1712, texas_index 1806, detect 1856, crop_b64 1902, load_state 1952, node_name_for 1985, cmd_tokens 2043, dedupe_index 2156, polled_index 2248, join_source 2287, last_good 2368, cmd_survey 2429, cmd_run 2490, send_full 2592, grab 2655
+- **public_cams.py** (2883 lines): Feed SparrowMap from PUBLIC traffic cameras, at home, one process for many.
+  nyc_index 101, finland_index 123, austin_index 180, ontario_index 240, alabama_index 327, _castlerock_fetch 386, northcarolina_index 439, _build 487, illinois_index 603, arizona_index 668, idaho_index 685, _in_key_pws 753, _indiana_fetch 797, newyork_index 877, missouri_index 935, madrid_index 964, norway_index 1038, lyon_index 1093, manatee_index 1136, arcgis_index 1280, cached_index 1451, probe_key 1499, content_hash 1542, cmd_probe 1601, class NotModified 1704, fetch 1730, texas_index 1824, detect 1874, crop_b64 1920, load_state 1970, node_name_for 2003, cmd_tokens 2061, dedupe_index 2174, polled_index 2266, join_source 2305, last_good 2386, cmd_survey 2447, cmd_run 2508, send_full 2610, grab 2673
 - **public_stats.py** (102 lines): The three figures on sparrowmap.com, computed from the live database.
   stats 40, main 77
 - **purge_bank_window.py** (79 lines): Drop training crops written while more than one detector was running.
