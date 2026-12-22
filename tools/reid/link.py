@@ -77,7 +77,17 @@ DATA = REPO / "data" / "reid"
 #                word beats a fuzzy one.
 #   r11-flush    text flush against the frame edge is a caption again;
 #                a roof number inside the crop still counts.
-REV = "r11-flush"
+#   r12-visits   a shaky number read no longer joins separate visits, and the
+#                European emergency numbers are not unit numbers.
+REV = "r12-visits"
+
+# A number joins sightings from DIFFERENT visits (another camera, or later than
+# VISIT_GAP_S) only when the read is trustworthy. Checked by eye 2026-12-22: the
+# slashed zero on Austin roofs swaps with 6, 8, 9 and 5, so 5051, 5061 and 5093
+# all read "5001", 1060 and 1086 both read "1000", and each was one false trail.
+# Every wrong read had two or more zeros or scored under 0.8.
+VISIT_GAP_S = 2 * 3600
+MIN_VISIT_TEXT = 0.85
 
 STAY_GAP_S = 20 * 60
 SIM_STAY = 0.92
@@ -347,6 +357,26 @@ def units_of(items: list, size=None) -> list[tuple[str, float]]:
     return out
 
 
+def is_phone_number(n: str, lat, lon) -> bool:
+    """Is this the emergency number painted on every car, not one car's number?
+
+    112 across Europe (the handset icon beside it reads as a leading 0 or 4), and
+    in Spain 091/092 plus Madrid's 28x plate code on every national police car.
+    """
+    if lat is None or lon is None or not (34 <= lat <= 72 and -25 <= lon <= 45):
+        return False
+    if n in ("112", "0112", "4112", "6112"):
+        return True
+    spain = lat < 44 and lon < 4.5
+    return spain and (n in ("091", "0091", "1091", "092", "0092")
+                      or bool(re.fullmatch(r"2[0-9]0", n)))
+
+
+def joins_visits(n: str, score: float) -> bool:
+    """Is this read good enough to say two separate visits were one car?"""
+    return score >= MIN_VISIT_TEXT and n.count("0") < 2
+
+
 def km(a, b) -> float:
     la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
@@ -379,7 +409,8 @@ def marking_of(f: dict, items: list) -> dict:
     """
     agency, asc, agency_word = agency_of(items)
     city = city_of(items, f.get("place"), f.get("lat"), f.get("lon"))
-    units = units_of(items, f.get("size"))
+    units = [u for u in units_of(items, f.get("size"))
+             if not is_phone_number(u[0], f.get("lat"), f.get("lon"))]
     unit = max(units, key=lambda u: u[1]) if units else None
     parts = []
     # The WORD that was read, not the fleet it implies: a crop whose only
@@ -454,11 +485,23 @@ def main() -> None:
         if len(group) < 2:
             continue
         group.sort(key=lambda f: f["ts"])
-        anchor = group[0]
+        # Good reads all join the first good read; a shaky one only joins the
+        # sighting just before it at the same camera, in the same visit.
+        good = [f for f in group if joins_visits(n, marks[f["id"]]["unit"][1])]
+        anchor = good[0] if good else None
+        last_at = {}
+        pairs = []
         for f in group:
-            if km((anchor["lat"], anchor["lon"]), (f["lat"], f["lon"])) > MAX_KM:
-                continue
-            dsu.union(anchor["id"], f["id"])
+            prev = last_at.get(f["node_id"])
+            if prev and f["ts"] - prev["ts"] <= VISIT_GAP_S:
+                pairs.append((prev, f))
+            last_at[f["node_id"]] = f
+            if (anchor and f is not anchor and joins_visits(n, marks[f["id"]]["unit"][1])
+                    and km((anchor["lat"], anchor["lon"]), (f["lat"], f["lon"])) <= MAX_KM):
+                pairs.append((anchor, f))
+        for a, b in pairs:
+            dsu.union(a["id"], b["id"])
+        for f in {x["id"]: x for p in pairs for x in p}.values():
             m = marks[f["id"]]
             _ev = (m.get("agency_word") or agency).upper()
             why[f["id"]].append(f"unit number {n} read on the photo ({m['unit'][1]:.2f}), "
@@ -507,6 +550,11 @@ def main() -> None:
             # changes every process, so a tie renamed the group on each run.
             r, a, n = max(sorted(set(unit_keys)), key=unit_keys.count)
             name = f"u:{r}:{a.replace(' ', '-')}:{n}"
+            # Without a trustworthy read the number does not name one car, so
+            # two such visits must not meet under one name.
+            if not any(marks[f["id"]]["unit"] and marks[f["id"]]["unit"][0] == n
+                       and joins_visits(*marks[f["id"]]["unit"]) for f in members):
+                name += f":{members[0]['id']}"
         else:
             name = f"s:{members[0]['node_id']}:{members[0]['id']}"
         named[name] = members

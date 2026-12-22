@@ -40,7 +40,7 @@ def main() -> None:
 
     d = json.load(open(args.file))
     rev = d["rev"]
-    tagged = marked = refused = stale = 0
+    tagged = marked = refused = stale = unlinked = 0
 
     # Rows this run LOOKED AT and decided have no marking must lose whatever an
     # earlier revision believed. Without it, retiring a revision depends on
@@ -60,6 +60,18 @@ def main() -> None:
                 f"WHERE markings IS NOT NULL AND markings_rev IS NOT ? "
                 f"AND id IN ({','.join('?' * len(chunk))})",
                 (rev, *chunk)).rowcount
+        # The same for links: a row this revision no longer links must not stay on
+        # an older revision's trail. fast.py links nothing, so it says so with
+        # an empty tags list and is left out of this.
+        if d.get("tags"):
+            tagged_now = {int(t["id"]) for t in d["tags"]}
+            loose = [i for i in (int(x) for x in considered) if i not in tagged_now]
+            for chunk in (loose[k:k + 400] for k in range(0, len(loose), 400)):
+                unlinked += conn.execute(
+                    "UPDATE sightings SET vehicle_tag=NULL, tag_conf=NULL, "
+                    "tag_why=NULL, tag_rev=NULL WHERE vehicle_tag IS NOT NULL "
+                    f"AND tag_rev IS NOT ? AND id IN ({','.join('?' * len(chunk))})",
+                    (rev, *chunk)).rowcount
         conn.commit()
     for m in d.get("markings", []):
         try:
@@ -75,7 +87,7 @@ def main() -> None:
         except (db.NotTaggable, ValueError) as e:
             refused += 1
             print("  refused:", e)
-    print(f"rev {rev}: {marked} markings, {stale} stale cleared, {tagged} tags written, {refused} refused")
+    print(f"rev {rev}: {marked} markings, {stale} stale cleared, {tagged} tags written, {unlinked} old links dropped, {refused} refused")
 
 
 if __name__ == "__main__":

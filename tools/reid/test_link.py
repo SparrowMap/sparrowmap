@@ -146,6 +146,13 @@ def main() -> int:
     assert [u[0] for u in link.units_of([["-207", 1.0, [83, 12, 141, 54]]],
                                         (200, 173))] == ["207"], (
         "a roof number inside the crop is not a caption")
+    # Numbers read by eye 2026-12-22: these reads were false trails.
+    for n, sc in (("5001", 0.79), ("1002", 1.0), ("0140", 0.98), ("1000", 1.0), ("151", 0.76)):
+        assert not link.joins_visits(n, sc), f"{n} must not join separate visits"
+    for n, sc in (("3856", 0.92), ("5032", 0.89), ("104", 0.85), ("8705", 1.0)):
+        assert link.joins_visits(n, sc), f"{n} is a good read"
+    assert link.is_phone_number("0112", 65.0, 25.5) and link.is_phone_number("280", 40.4, -3.7)
+    assert not link.is_phone_number("108", 65.0, 25.5) and not link.is_phone_number("4112", 30.3, -97.7)
     total = len(CASES) + len(AGENCY_CASES)
     print(f"\n{total - bad}/{total} pass")
     return 1 if bad else 0
