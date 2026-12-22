@@ -95,8 +95,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **__init__.py** (1 lines): detect: the on-box vehicle detector package (see detect/*.py).
 - **bank.py** (415 lines): Keep every vehicle the node sees, so the system can eventually LEARN.
   _day_dir 59, bank_remote 65, bank_pass 105, _day_dirs 216, _find_sidecar 229, note_not_posted 253, link_sighting 287, sidecar 306, sighting_index 324, find_by_sighting 357, label_by_sighting 362, usage 382, prune 397
-- **box_puller.py** (946 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
-  _is_his_game 90, his_game_running 102, class _GameGate 122, __init__ 126, running 130, wait_while_game 140, draw_p 211, _remember 250, _recall 263, class BoxUnreachable 277, _remote_tar 315, pull 327, apply_verdict 391, run_once 422, _run_once 448, _rank 475, new_code 711, main 734, report 867
+- **box_puller.py** (952 lines): Phase 2: score the public mirror's phone crops on the home node, then publish.
+  _is_his_game 90, his_game_running 102, class _GameGate 122, __init__ 126, running 130, wait_while_game 140, draw_p 211, _remember 250, _recall 263, class BoxUnreachable 277, _remote_tar 317, pull 330, apply_verdict 394, run_once 425, _run_once 451, _rank 478, new_code 714, main 737, report 873
 - **calib.py** (304 lines): Turn a camera's own road markings into a ruler, and a track into a speed.
   class Calibration 77, metres 92, project 98, usable 102, _fit_projective 106, _solve3 121, fit 138, _walk 184, speed 227
 - **calibrate.py** (177 lines): Measure the visual signals against locally labelled frames.
@@ -624,8 +624,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   already_stripped 35, main 46
 - **support_page.py** (514 lines): Generate the public support / transparency page from the live database.
   stats 51, one 56, capacity 101, goals 148, costs 169, render 179, gauge 183, _monero_block 270, _page 283, main 476
-- **sync_pen_labels.py** (357 lines): Turn human review-pen verdicts into training labels, without walking the bank.
-  noted 71, ssh 84, fetch 91, ts_of 115, parse_log 125, class OutOfTime 160, listing 164, id_of 197, in_window 207, locate 224, main 248, save_cache 291
+- **sync_pen_labels.py** (358 lines): Turn human review-pen verdicts into training labels, without walking the bank.
+  noted 71, ssh 84, fetch 91, ts_of 115, parse_log 125, class OutOfTime 161, listing 165, id_of 198, in_window 208, locate 225, main 249, save_cache 292
 - **sync_review_labels.py** (189 lines): Turn review verdicts into training labels.
   ssh 46, fetch_verdicts 53, newest_per_target 78, sidecars_by_sighting 107, main 121
 - **test_air.js** (84 lines): Client-side contract for the tag-routed air (sparrowsend-air.js).
