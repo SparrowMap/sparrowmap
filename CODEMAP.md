@@ -705,8 +705,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 ### train/
 - **degrade_scraped.py** (115 lines): Push already-labelled scraped crops through the camera-domain degrader.
   main 52
-- **embed.py** (136 lines): CLIP embeddings for a directory of crops. Cached, because they never change.
-  file_key 36, embed_dir 40, _flush 112, main 124
+- **embed.py** (171 lines): CLIP embeddings for a directory of crops. Cached, because they never change.
+  file_key 37, embed_only 41, embed_dir 90, _flush 147, main 159
 - **fit.py** (147 lines): Train the classifier head, and report the numbers that actually decide.
   load_public 44, load_local 55, pr_curve 78, main 91
 - **fit_local.py** (782 lines): Train the vehicle head on locally labelled crops, and measure it honestly.
