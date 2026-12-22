@@ -477,7 +477,10 @@ def _bank_scored(raw: bytes, meta: dict, sid: int, clip: dict, p: float) -> bool
     banked = _bank.bank_remote(
         raw, meta.get("node_name") or "remote",
         {"ts": meta.get("ts"), "cls_name": meta.get("body") or "car",
-         "det_conf": meta.get("det_conf")})
+         "det_conf": meta.get("det_conf")},
+        extra=None if p else {"clip": clip, "sighting_id": sid})
+    if not p and banked:
+        return True
     sc = _bank.sidecar(banked) if banked else None
     if not (sc and sc.exists()):
         return False

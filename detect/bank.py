@@ -62,7 +62,8 @@ def _day_dir() -> Path:
     return d
 
 
-def bank_remote(img_bytes: bytes, node_id: str, meta: dict) -> Optional[str]:
+def bank_remote(img_bytes: bytes, node_id: str, meta: dict,
+                extra: Optional[dict] = None) -> Optional[str]:
     """Bank a crop that arrived from a remote node, for later labelling.
 
     the operator's reason for building phone nodes at all: every camera someone puts
@@ -79,6 +80,9 @@ def bank_remote(img_bytes: bytes, node_id: str, meta: dict) -> Optional[str]:
 
     No label and no CLIP block: nothing has guessed, and the labelling page
     must not be able to anchor a human to a machine's opinion.
+
+    `extra` goes into a NEW sidecar as it is written, so a caller that already
+    has the scores does not find, read and rewrite the file it just made.
     """
     try:
         d = BANK / f"remote_{time.strftime('%Y-%m-%d')}"
@@ -86,6 +90,10 @@ def bank_remote(img_bytes: bytes, node_id: str, meta: dict) -> Optional[str]:
         stem = hashlib.blake2b(img_bytes, digest_size=8).hexdigest()
         f = d / f"{stem}.jpg"
         if f.exists():
+            if extra:            # the same picture again: the newest sighting owns it
+                j = f.with_suffix(".json")
+                j.write_text(json.dumps({**json.loads(j.read_text(encoding="utf-8")),
+                                         **extra}, indent=1), encoding="utf-8")
             return stem
         f.write_bytes(img_bytes)
         (d / f"{stem}.json").write_text(json.dumps({
@@ -96,6 +104,7 @@ def bank_remote(img_bytes: bytes, node_id: str, meta: dict) -> Optional[str]:
             "source": "remote_node",
             "label": None,
             "sampling": "remote",
+            **(extra or {}),
         }, indent=1), encoding="utf-8")
         return stem
     except Exception:
