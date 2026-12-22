@@ -108,16 +108,24 @@ class VehicleIdentifier:
         """Return {vclass, conf, margin, scores}. `margin` is the gap to the
         runner-up, which is a better gate than the top score on its own: CLIP
         is confidently wrong far more often than it is uncertain."""
+        return self.classify_many([bgr])[0]
+
+    def classify_many(self, bgrs: list) -> list:
+        """classify() for several crops in one model pass (same numbers, less waiting)."""
         import cv2
         from PIL import Image
 
-        img = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+        imgs = [Image.fromarray(cv2.cvtColor(b, cv2.COLOR_BGR2RGB)) for b in bgrs]
         with self.torch.no_grad():
-            inp = self.proc(images=img, return_tensors="pt").to(self.device)
+            inp = self.proc(images=imgs, return_tensors="pt").to(self.device)
             f = self.model.get_image_features(**inp)
             f = f / f.norm(dim=-1, keepdim=True)
-            sims = (f @ self.text.T).squeeze(0).float().cpu().numpy()
+            sims = (f @ self.text.T).float().cpu().numpy()
+            emb = f.float().cpu().numpy()
+        return [self._verdict(sims[i], emb[i]) for i in range(len(imgs))]
 
+    def _verdict(self, sims, emb) -> dict:
+        """One crop's similarities -> the result dict classify() returns."""
         # Average the prompts belonging to each class, then softmax over classes.
         per_class = {}
         for cls in CLASSES:
@@ -147,7 +155,7 @@ class VehicleIdentifier:
             # train/serve mismatch: tiny here, invisible always, and exactly
             # the class of bug that produces plausible numbers meaning nothing.
             # Parity with training beats precision.
-            "_embedding": f.squeeze(0).float().cpu().numpy(),
+            "_embedding": emb,
         }
 
     # ✅ MEASURED 2026-08-08 ON REAL GROUND TRUTH, not chosen to look safe.

@@ -1218,10 +1218,6 @@ def kcscout_index(measured_only: bool = True) -> list:
 # of these networks that is a minority. Never add a row here from a camera
 # count alone - Georgia offers 7,083 and every one measured 450-540px.
 ARCGIS = {
-    "sea": {"name": "Seattle DOT",
-            "url": "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest"
-                   "/services/Traffic_Cameras_CDL/FeatureServer/0",
-            "img": "URL", "label": ("NAME", "LOCATION"), "ref": "COMPKEY"},
     "wsd": {"name": "WSDOT storm-response cameras",
             "url": "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/arcgis/rest"
                    "/services/StormResponse_TrafficCameras/FeatureServer/0",
@@ -1337,6 +1333,28 @@ def arcgis_index(key: str, measured_only: bool = True) -> list:
     return probe_filter(out, key) if measured_only else out
 
 
+def seattle_index(measured_only: bool = True) -> list:
+    """Seattle DOT city cameras, no key.
+
+    12-22: the ArcGIS list this used to read still answers, but its picture
+    addresses are the old ones and none matched. The city's own map list is
+    current: 396 of its own cameras, 19 of 30 sampled at 1280x720 or 1920x1080.
+    The state's cameras on the same list are 335 px thumbnails: left out."""
+    d = _get_json("https://web.seattle.gov/Travelers/api/Map/Data?zoomId=13&type=2")
+    out = []
+    for f in d.get("Features") or []:
+        at = f.get("PointCoordinate") or []
+        for c in f.get("Cameras") or []:
+            if c.get("Type") != "sdot" or not c.get("ImageUrl") or len(at) < 2:
+                continue
+            out.append({"src": "sea", "ref": str(c["Id"]),
+                        "name": f"{c['ImageUrl']} {c.get('Description') or ''}".strip()[:60],  # the nodes' names
+                        "lat": float(at[0]), "lon": float(at[1]),
+                        "url": "https://www.seattle.gov/trafficcams/images/"
+                               + urllib.parse.quote(c["ImageUrl"])})
+    return probe_filter(out, "sea") if measured_only else out
+
+
 SOURCES = {"nyc": nyc_index, "fi": finland_index, "atx": austin_index,
            "ia": iowa_index, "on": ontario_index, "oh": ohio_index,
            "nm": newmexico_index, "mo": missouri_index,
@@ -1347,7 +1365,7 @@ SOURCES = {"nyc": nyc_index, "fi": finland_index, "atx": austin_index,
            "az": arizona_index, "ut": utah_index, "id": idaho_index,
            "es_mad": madrid_index, "es_dgt": dgt_index, "no": norway_index,
            "ee": estonia_index, "fr_lyon": lyon_index, "sg": singapore_index,
-           "mnt": manatee_index, "kcs": kcscout_index}
+           "sea": seattle_index, "mnt": manatee_index, "kcs": kcscout_index}
 for _k in ARCGIS:
     SOURCES[_k] = (lambda k: lambda: arcgis_index(k))(_k)
 

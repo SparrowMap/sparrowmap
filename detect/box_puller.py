@@ -55,6 +55,27 @@ import tempfile
 import time
 from pathlib import Path
 
+# torch from a fast disk when a copy of the SAME version is there: off the slow
+# data disk it took 7-28 min to load (12-22), and nothing is scored meanwhile.
+# Make one: copy site-packages/torch into this folder.
+_FAST_LIBS = Path(os.environ.get("SPARROW_FAST_LIBS", "C:/sparrow_libs"))
+
+
+def _use_fast_torch() -> bool:
+    for d in sys.path:
+        v = Path(d) / "torch" / "version.py"
+        if v.is_file():
+            try:
+                if v.read_bytes() == (_FAST_LIBS / "torch" / "version.py").read_bytes():
+                    sys.path.insert(0, str(_FAST_LIBS))
+                    return True
+            except OSError:
+                pass
+            return False
+    return False
+
+
+_use_fast_torch()
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from core import DATA                              # noqa: E402
@@ -448,7 +469,61 @@ def run_once(vid: VehicleIdentifier, args) -> dict:
             shutil.rmtree(src, ignore_errors=True)
 
 
+SCORE_BATCH = 24
+
+
+def _bank_scored(raw: bytes, meta: dict, sid: int, clip: dict, p: float) -> bool:
+    """Store one scored crop as training data; True when its sidecar was written."""
+    banked = _bank.bank_remote(
+        raw, meta.get("node_name") or "remote",
+        {"ts": meta.get("ts"), "cls_name": meta.get("body") or "car",
+         "det_conf": meta.get("det_conf")})
+    sc = _bank.sidecar(banked) if banked else None
+    if not (sc and sc.exists()):
+        return False
+    d = json.loads(sc.read_text(encoding="utf-8"))
+    d["clip"] = clip
+    d["sighting_id"] = sid    # so a review verdict can label it
+    if p:
+        d["draw_p"] = p
+    sc.write_text(json.dumps(d, indent=1), encoding="utf-8")
+    if p:
+        with open(DRAW_LOG, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"sid": sid, "p": p, "head": clip["head_conf"],
+                                "t": time.time(), "file": str(sc)}) + "\n")
+    return True
+
+
+def _score_ahead(vid, metas: list, i: int, scored: dict) -> None:
+    """Score crops i..i+SCORE_BATCH in one model pass, into `scored` by path."""
+    import cv2
+    import numpy as np
+    keys, imgs = [], []
+    for jm in metas[i:i + SCORE_BATCH]:
+        try:
+            raw = jm.with_suffix(".jpg").read_bytes()
+            if _recall(int(jm.stem), hashlib.sha256(raw).hexdigest()) is not None:
+                continue
+            img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
+        except Exception:                                     # noqa: BLE001
+            continue              # the main loop judges a bad crop, not this
+        if img is not None:
+            keys.append(jm)
+            imgs.append(img)
+    if imgs:
+        scored.update(zip(keys, vid.classify_many(imgs)))
+
+
 def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
+    """Score one pulled folder. Training copies are written by a few threads:
+    D: is a slow disk and 12-22 each crop waited ~0.1 s on it, which capped the
+    puller at 400 crops a minute while the graphics card sat at 22%."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        return _score_all(vid, args, src, is_local, pool)
+
+
+def _score_all(vid: VehicleIdentifier, args, src: Path, is_local: bool, pool) -> dict:
     import cv2
     import numpy as np
 
@@ -496,6 +571,7 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
     # Byte-identical re-arrivals answered from cache instead of from CLIP.
     repeats = 0
     game_stop = 0
+    scored: dict = {}
     for i, jm in enumerate(metas):
         # 🎮 His game started mid-chunk: stop scoring now. The crops not yet
         # scored are in no list, so no verdict touches them and they stay on the
@@ -552,7 +628,9 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
             undecodable += 1
             continue
 
-        r = vid.classify(img)
+        if jm not in scored and hasattr(vid, "classify_many"):
+            _score_ahead(vid, metas, i, scored)
+        r = scored.pop(jm, None) or vid.classify(img)
         call = VehicleIdentifier.gov_call(r)
         head_pos = call.get("source") == "head" and call.get("gov")
         hc = call["conf"] if call.get("source") == "head" else None
@@ -605,28 +683,16 @@ def _run_once(vid: VehicleIdentifier, args, src: Path, is_local: bool) -> dict:
         # Unlabelled here; a review verdict or a labelling pass sets the label.
         drawn = 0.0
         try:
-            banked = _bank.bank_remote(
-                jpg_path.read_bytes(), meta.get("node_name") or "remote",
-                {"ts": meta.get("ts"), "cls_name": meta.get("body") or "car",
-                 "det_conf": meta.get("det_conf")})
-            if banked:
-                sc = _bank.sidecar(banked)
-                if sc and sc.exists():
-                    d = json.loads(sc.read_text(encoding="utf-8"))
-                    d["clip"] = {"vclass": r["vclass"], "conf": r["conf"],
-                                 "margin": r["margin"], "scores": r["scores"],
-                                 "head_conf": hc, "head_gov": bool(head_pos)}
-                    d["sighting_id"] = sid    # so a review verdict can label it
-                    p = (draw_p(sid, hc) if hc is not None and ranks[jm] == 2
-                         and not (marked or candidate or args.dry_run) else 0.0)
-                    if p:
-                        d["draw_p"] = p
-                    sc.write_text(json.dumps(d, indent=1), encoding="utf-8")
-                    if p:
-                        with open(DRAW_LOG, "a", encoding="utf-8") as f:
-                            f.write(json.dumps({"sid": sid, "p": p, "head": hc,
-                                                "t": time.time(), "file": str(sc)}) + "\n")
-                        drawn = p
+            clip = {"vclass": r["vclass"], "conf": r["conf"],
+                    "margin": r["margin"], "scores": r["scores"],
+                    "head_conf": hc, "head_gov": bool(head_pos)}
+            p = (draw_p(sid, hc) if hc is not None and ranks[jm] == 2
+                 and not (marked or candidate or args.dry_run) else 0.0)
+            if p:                 # a random check needs its sidecar first
+                if _bank_scored(raw, meta, sid, clip, p):
+                    drawn = p
+            else:
+                pool.submit(_bank_scored, raw, meta, sid, clip, 0.0)
         except Exception:
             pass          # banking is a bonus; never fail the pull for it
 
