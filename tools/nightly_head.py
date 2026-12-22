@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from core import DATA                                      # noqa: E402
+import psutil   # noqa: E402
 from detect import memguard   # noqa: E402
 from detect.box_puller import DRAW_LOG, his_game_running   # noqa: E402
 
@@ -36,12 +37,25 @@ HISTORY = MODELS / "nightly_head.jsonl"
 KEEP = 7
 
 
+def yield_disk(p: subprocess.Popen) -> None:
+    """Lowest disk priority for the step and its children. 12-21: the folder search kept the bank's
+    disk so busy that the detector and the review bot, starting at the same time, took 20+ min to load."""
+    try:
+        me = psutil.Process(p.pid)
+        for q in [me, *me.children(recursive=True)]:
+            q.ionice(psutil.IOPRIO_VERYLOW if os.name == "nt" else psutil.IOPRIO_CLASS_IDLE)
+    except psutil.Error:
+        pass
+
+
 def step(cmd: list[str]) -> int:
     """Run one step below normal priority; -1 when BeamNG started and it was stopped."""
     print("===", " ".join(Path(c).name if os.sep in c else c for c in cmd[1:3]), flush=True)
     p = subprocess.Popen([sys.executable, "-u", *cmd[1:]], cwd=ROOT,
                          creationflags=0x4000 | 0x08000000 if os.name == "nt" else 0)
+    time.sleep(2)
     while p.poll() is None:
+        yield_disk(p)
         if his_game_running():
             p.kill()
             p.wait()
