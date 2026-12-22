@@ -38,6 +38,32 @@ import db                       # noqa: E402
 import public_cams as pc        # noqa: E402
 
 
+def twin_nodes(source: str, every: list) -> dict:
+    """{node of a camera listed twice: node we keep} for one relaying source.
+
+    A twin (cam_twins.json) is not dead, it is another source's camera listed
+    again, so it is superseded, not paused. Both ends are found with the
+    poller's own join, because many nodes carry a name from before a
+    renumbering. No live kept node = the twin is left alone.
+    """
+    if not any(k.startswith(source + ":") for k in pc.TWINS):
+        return {}
+    creds = pc.creds_by_name(every)
+
+    def joined(src):
+        idx = pc.dedupe_index(pc.raw_index(src), keep_twins=True)
+        return {f"{c['src']}:{c['ref']}": c["node_id"]
+                for c in pc.join_source(src, idx, creds)[0]}
+    spare = {k: v for k, v in joined(source).items() if k in pc.TWINS}
+    kept: dict = {}
+    for src in {pc.TWINS[k].split(":")[0] for k in spare}:
+        kept.update(joined(src))
+    active = {n["id"] for n in every if (n.get("status") or "") == "active"
+              and not n.get("superseded_by")}
+    return {n: kept[pc.TWINS[k]] for k, n in spare.items()
+            if n in active and kept.get(pc.TWINS[k]) in active}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True)
@@ -52,8 +78,11 @@ def main() -> int:
         print("no measurements on this machine - copy data/probe/ here first")
         return 1
 
-    rows = [n for n in db.nodes(active_only=False)
-            if (n.get("kind") or "") == "public_cam"
+    every = [n for n in db.nodes(active_only=False)
+             if (n.get("kind") or "") == "public_cam"]
+    twins = twin_nodes(a.source, every)
+    rows = [n for n in every if n["id"] not in twins
+            and not pc.is_twin(n.get("name") or "")
             and pc.ref_of(n.get("name") or "").startswith(a.source + ":")]
     creds = pc.creds_by_name(rows)
 
@@ -151,6 +180,7 @@ def main() -> int:
             tj.add(j)
             succ[orphans[i]["id"]] = live[j]["node_id"]
 
+    print(f"  {len(twins)} listed twice (-> superseded_by the camera we keep)")
     print(f"  {keep} still qualify (in use by the poller, or measured HD)")
     if already:
         print(f"  {already} already paused")
@@ -179,6 +209,7 @@ def main() -> int:
                      (n["id"],))
         paused += 1
     conn.commit()
+    succ.update(twins)
     for old, new in succ.items():
         db.set_superseded(old, new)
     print(f"\npaused {paused} node(s), marked {len(succ)} superseded by their "

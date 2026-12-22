@@ -2171,8 +2171,26 @@ def cmd_rename(args) -> int:
     return 0
 
 
-def dedupe_index(idx: list) -> list:
+#: {"il:<ref>": "in:<ref>"} - a camera one source relays from another, and the
+#: camera we keep. Written by tools/find_twin_cams.py; ids only, no positions.
+TWINS_FILE = Path(__file__).resolve().parent / "cam_twins.json"
+try:
+    TWINS = json.loads(TWINS_FILE.read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    TWINS = {}
+
+
+def is_twin(node_name: str) -> bool:
+    """True if this node is the spare copy of a camera another source owns."""
+    return ref_of(node_name) in TWINS
+
+
+def dedupe_index(idx: list, keep_twins: bool = False) -> list:
     """Drop cameras that are literally the same picture twice.
+
+    Also drops a camera another state's list already gives us (TWINS). On
+    2026-12-22, 371 cameras were polled twice that way, so one police car made
+    two pins; Illinois' copies of Indiana cameras were up to 234 km off.
 
     ⚠️ Iowa serves the identical RWIS snapshot under `/Public/` and `/public/`.
     Different strings, one JPEG, and the pair registered as two nodes drawing
@@ -2182,7 +2200,8 @@ def dedupe_index(idx: list) -> list:
     seen, out = set(), []
     for c in idx:
         k = (c.get("url") or "").lower()
-        if k in seen:
+        if k in seen or (not keep_twins
+                         and f"{c.get('src')}:{c.get('ref')}" in TWINS):
             continue
         seen.add(k)
         out.append(c)
@@ -2227,7 +2246,8 @@ def _rejoin_by_position(src: str, orphans: list, creds: dict,
     distance it accepted.
     """
     tag = f"[{src}:"
-    spare = [cr for name, pool in creds.items() if tag in name
+    spare = [cr for name, pool in creds.items()
+             if tag in name and not is_twin(name)
              for cr in pool
              if cr.get("node_id") not in used
              and cr.get("lat") is not None and cr.get("lon") is not None]
