@@ -289,6 +289,15 @@ try:
     check("switch: never sends a reported card", not runner.standing_send(row("not", "repeat"), {"reported": True}, "live"))
     check("switch: a standing unsure/same is not a hide",
           not runner.standing_send(row("unsure", ""), {}, "live") and not runner.standing_send(row("same", "group"), {}, "live"))
+    # ---------------------------------------------------------------- the wall: suggestions only
+    W = {1: (.9995, None, None), 2: (.998, None, None), 3: (.9999, "not", None), 4: (.9999, "same", None),
+         5: (.9999, None, "cop"), 6: (.9999, None, None), 7: (None, None, None), 8: (.9999, "same", None)}
+    get = lambda i: {"p": W[i][0], "bot": W[i][1], "human": W[i][2], "ts": i, "node": "n"} if i in W else None  # noqa: E731
+    pen_ = {str(i): {} for i in list(W) + [9]}
+    pen_["6"] = {"reported": True}
+    pen_["8"] = {"bot_released": True}
+    got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get)]
+    check("wall: only near-certain cards nobody answered, hid, grouped or reported", got == [8, 1], str(got))
 finally:
     shutil.rmtree(SCRATCH, ignore_errors=True)
 

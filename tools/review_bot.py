@@ -14,6 +14,8 @@ WHAT A PASS DOES
   5. LIVE MODE ONLY: sends its "not" rulings to tools/box_publish.py on the box, which hides the
      card in the pile /rv already has ("Show the rejected ones") with the reason on it. Nothing
      is deleted, nothing is published; a person can open that pile and overrule it.
+  6. writes the near-certain police picks to data/review_bot/wall/ for the operator's wall page.
+     Suggestions only: a person approves each batch there before anything reaches the map.
 
 THE SWITCH
   data/review_bot/mode  holds one word. Missing or anything else = shadow.
@@ -160,6 +162,51 @@ def standing_send(row, meta: dict, m: str) -> bool:
             and (meta.get("bot") or {}).get("verdict") != "not")
 
 
+WALL = DATA / "review_bot" / "wall"     # <sid>.jpg + wall.json, read by the operator's private page
+WALL_BAR = 0.999                         # only picks the pen model is this sure of are suggested
+
+
+def wall_picks(box: dict, get) -> list:
+    """Waiting cards the model is near-certain are police, newest first. SUGGESTIONS ONLY.
+
+    His words 12-22: "I have to review it tho before they post to the map or videos." So this
+    writes a local list and publishes nothing; a person's answer goes through /api/rv/verdict.
+    Hidden cards, look-alikes filed under a lead, and public reports are left out.
+    """
+    out = []
+    for s, meta in box["pen"].items():
+        row = get(int(s))
+        if row is None or row["p"] is None or row["p"] < WALL_BAR or row["human"] is not None:
+            continue
+        if meta.get("reported") or row["bot"] == "not":
+            continue
+        if (meta.get("bot") or {}).get("verdict") in ("not", "same"):
+            continue
+        if row["bot"] == "same" and not meta.get("bot_released"):
+            continue
+        out.append({"id": int(s), "ts": row["ts"], "p": round(float(row["p"]), 5),
+                    "camera": row["node"] or "", "place": meta.get("place") or ""})
+    return sorted(out, key=lambda r: -(r["ts"] or 0))
+
+
+def write_wall(args, mem: rb.Memory, box: dict) -> int:
+    """Keep the wall's list and pictures on this PC in step with the pen."""
+    picks = wall_picks(box, mem.get)
+    WALL.mkdir(parents=True, exist_ok=True)
+    have = {f.stem for f in WALL.glob("*.jpg")}
+    need = [r["id"] for r in picks if str(r["id"]) not in have]
+    if need:
+        fetch_crops(args, need, WALL)
+    picks = [r for r in picks if (WALL / f"{r['id']}.jpg").exists()]
+    tmp = WALL / "wall.tmp"
+    tmp.write_text(json.dumps({"built": time.time(), "bar": WALL_BAR, "pen": len(box["pen"]),
+                               "picks": picks}), encoding="utf-8")
+    os.replace(tmp, WALL / "wall.json")
+    for s in have - {str(r["id"]) for r in picks}:
+        (WALL / f"{s}.jpg").unlink(missing_ok=True)
+    return len(picks)
+
+
 def his_game_running() -> bool:
     try:
         from detect.box_puller import his_game_running as g
@@ -289,6 +336,7 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
             counts["sent"] = int(res.get("bot", 0))
             if not res.get("ok"):
                 print(f"box refused some bot rulings: {res.get('errors')}", file=sys.stderr)
+        counts["wall"] = write_wall(args, mem, box)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return counts
@@ -363,7 +411,8 @@ def main() -> None:
                 c = one_pass(args, vid, mem, model, m if (m == "shadow" or args.live) else "shadow")
                 print(f"{time.strftime('%H:%M:%S')} [{m}] pen {c['pen']}, new {c['new']}: "
                       f"not {c['not']}, cop {c['cop']}, unsure {c['unsure']}, grouped {c.get('same', 0)}, "
-                      f"standing {c.get('standing', 0)}, to hide {c.get('hide', 0)}, sent {c['sent']}", flush=True)
+                      f"standing {c.get('standing', 0)}, to hide {c.get('hide', 0)}, sent {c['sent']}, "
+                      f"wall {c.get('wall', 0)}", flush=True)
             except Exception as exc:                               # noqa: BLE001
                 print(f"pass failed: {exc}", file=sys.stderr, flush=True)
                 if not args.interval:
