@@ -28,7 +28,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (334 code files; 0 without a purpose line)
+## Files (335 code files; 0 without a purpose line)
 
 
 ### ./
@@ -508,6 +508,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   get 49, _j 57, reddit 64, hackernews 95, googlenews 114, lemmy 136, github 159, really_mentions 185, load 220, main 229
 - **merge_nodes.py** (72 lines): Fold a duplicate node into the one it should have been.
   main 27
+- **mint_review_key.py** (64 lines): Mint one labelled review key on the box and save it straight into a file here, never on a screen.
+  emit 26, main 40
 - **nav_probe.py** (71 lines): Ask the routing engine what it actually returns, rather than trusting docs.
   main 26
 - **news_feed.py** (44 lines): Build public/news_cams.json: the PUBLIC traffic cameras the SparrowMap News live view (/news) cycles.
