@@ -298,6 +298,20 @@ try:
     pen_["8"] = {"bot_released": True}
     got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get)]
     check("wall: only likely cards nobody answered, hid, grouped or reported", got == [8, 1], str(got))
+    got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get, {"8": "CHASER", "1": ""})]
+    check("wall: a car whose lettering is not police is left out", got == [1], str(got))
+    pic = SCRATCH / "77.jpg"; pic.write_bytes(b"x")
+    check("wall: an unread picture waits", not runner.wall_ready(pic, {}) and runner.wall_ready(pic, {"77": ""}))
+    os.utime(pic, (1, 1))
+    check("wall: but not for ever", runner.wall_ready(pic, {}) and not runner.wall_ready(SCRATCH / "78.jpg", {"78": ""}))
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "reid"))
+    import lettering
+    say = lambda *t: lettering.blocking_word([[x, .95, [0, 0, 1, 1]] for x in t])  # noqa: E731
+    for t, want in ((("STORM", "CHASER"), "STORM"), (("STORMCHASER",), "CHASER"), (("SECURITY", "POLICE"), "SECURITY"),
+                    (("JOE'S TOWING",), "TOWING"), (("POLICE", "TOW"), ""), (("PULICE", "TOW"), ""), (("SHCRIFT",), ""),
+                    (("INTERCEPTOR", "UTILITY"), ""), (("HIGHWAY PATROL", "TOW"), ""), (("4715",), ""), ((), "")):
+        check(f"lettering: {t} -> {want!r}", say(*t) == want, say(*t))
+    check("lettering: a shaky read blocks nothing", lettering.blocking_word([["TOWING", .3, [0, 0, 1, 1]]]) == "")
 finally:
     shutil.rmtree(SCRATCH, ignore_errors=True)
 

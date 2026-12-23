@@ -174,19 +174,31 @@ WALL = DATA / "review_bot" / "wall"     # <sid>.jpg + wall.json, read by the ope
 WALL_BAR = 0.90
 
 
-def wall_picks(box: dict, get) -> list:
+WALL_TEXT = DATA / "review_bot" / "wall_text.json"     # sid -> non-police word or "", by tools/reid/fast.py
+WALL_UNREAD_S = 3600     # a new picture waits this long to be read, then shows anyway (reader down, or he is gaming)
+
+
+def wall_words() -> dict:
+    try:
+        return json.loads(WALL_TEXT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def wall_picks(box: dict, get, words: dict | None = None) -> list:
     """Waiting cards the model thinks are police, newest first. SUGGESTIONS ONLY.
 
     His words 12-22: "I have to review it tho before they post to the map or videos." So this
     writes a local list and publishes nothing; a person's answer goes through /api/rv/verdict.
-    Hidden cards, look-alikes filed under a lead, and public reports are left out.
+    Hidden cards, look-alikes filed under a lead, and public reports are left out, and so is a
+    vehicle whose own lettering says it is not police (12-23, STORM CHASER). It stays in the pen.
     """
     out = []
     for s, meta in box["pen"].items():
         row = get(int(s))
         if row is None or row["p"] is None or row["p"] < WALL_BAR or row["human"] is not None:
             continue
-        if meta.get("reported") or row["bot"] == "not":
+        if meta.get("reported") or row["bot"] == "not" or (words or {}).get(s):
             continue
         if (meta.get("bot") or {}).get("verdict") in ("not", "same"):
             continue
@@ -197,20 +209,30 @@ def wall_picks(box: dict, get) -> list:
     return sorted(out, key=lambda r: -(r["ts"] or 0))
 
 
+def wall_ready(pic: Path, words: dict) -> bool:
+    """Fetched, and its lettering checked (or it has waited long enough for that)."""
+    try:
+        return time.time() - pic.stat().st_mtime > WALL_UNREAD_S or pic.stem in words
+    except OSError:
+        return False
+
+
 def write_wall(args, mem: rb.Memory, box: dict) -> int:
     """Keep the wall's list and pictures on this PC in step with the pen."""
-    picks = wall_picks(box, mem.get)
+    words = wall_words()
+    picks = wall_picks(box, mem.get, words)
     WALL.mkdir(parents=True, exist_ok=True)
     have = {f.stem for f in WALL.glob("*.jpg")}
     need = [r["id"] for r in picks if str(r["id"]) not in have]
     if need:
         fetch_crops(args, need, WALL)
-    picks = [r for r in picks if (WALL / f"{r['id']}.jpg").exists()]
+    keep = {str(r["id"]) for r in picks}
+    picks = [r for r in picks if wall_ready(WALL / f"{r['id']}.jpg", words)]
     tmp = WALL / "wall.tmp"
     tmp.write_text(json.dumps({"built": time.time(), "bar": WALL_BAR, "pen": len(box["pen"]),
                                "picks": picks}), encoding="utf-8")
     os.replace(tmp, WALL / "wall.json")
-    for s in have - {str(r["id"]) for r in picks}:
+    for s in have - keep:
         (WALL / f"{s}.jpg").unlink(missing_ok=True)
     return len(picks)
 

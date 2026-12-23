@@ -48,6 +48,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lettering   # noqa: E402
 import link        # noqa: E402
 import ocr as ocrmod   # noqa: E402
 
@@ -165,6 +166,35 @@ def one_pass(reader) -> int:
     return len(marks)
 
 
+WALL = REPO / "data" / "review_bot" / "wall"
+WALL_TEXT = REPO / "data" / "review_bot" / "wall_text.json"
+
+
+def read_wall(reader, limit: int = 15) -> int:
+    """Check the Police wall's new pictures for lettering that is not police (see lettering.py).
+
+    Writes {sighting id: blocking word or ""} for tools/review_bot.py. The text itself is never
+    kept or logged: these vehicles are unconfirmed. `limit` keeps confirmed rows from waiting.
+    """
+    try:
+        done = json.loads(WALL_TEXT.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        done = {}
+    todo = sorted((p for p in WALL.glob("*.jpg") if p.stem not in done), key=lambda p: -int(p.stem))[:limit]
+    for p in todo:
+        try:
+            done[p.stem] = lettering.blocking_word(ocrmod.read_crop(reader, p, ocrmod.SCALE, p.stem))
+        except OSError:                  # left the wall while we were reading
+            continue
+    if todo:
+        done = dict(sorted(done.items(), key=lambda kv: -int(kv[0]))[:5000])
+        tmp = WALL_TEXT.with_suffix(".tmp")
+        tmp.write_text(json.dumps(done), encoding="utf-8")
+        os.replace(tmp, WALL_TEXT)
+        log(f"wall: {len(todo)} read, {sum(bool(done.get(p.stem)) for p in todo)} not police by lettering")
+    return len(todo)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--interval", type=float, default=60)
@@ -203,6 +233,7 @@ def main() -> None:
                         if reader is None:
                             reader = ocrmod.make_reader()
                         one_pass(reader)
+                        read_wall(reader)
                     finally:
                         held.close()
         except Exception as exc:      # the box or the network blinked: try again next pass
