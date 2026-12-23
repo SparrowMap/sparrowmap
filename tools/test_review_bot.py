@@ -273,6 +273,20 @@ try:
           ("review:bot_reject_final", "bot") in auo and not any(a_ == "review:reject" for a_, _ in auo), str(auo))
     check("sweep: refuses a window under a day", box_publish.bot_sweep(0.01) == 0 and (box_publish.REVIEW / f"{fresh_}.json").exists())
 
+    # ---------------------------------------------------------------- undo of the bot's own hide
+    u = card()
+    box_publish.bot_one({"id": u, "verdict": "not", "p": .03, "rule": "under10", "reason": "x"})
+    hid = u not in {i["id"] for i in review_api.queue(rev)["items"]}
+    box_publish.bot_one({"id": u, "verdict": "release"})
+    check("undo: the card is back in the queue", hid and u in {i["id"] for i in review_api.queue(rev)["items"]})
+    for v_ in ("not", "release"):
+        try:
+            box_publish.bot_one({"id": u, "verdict": v_}); check(f"undo: the bot cannot {v_} it again", False)
+        except ValueError:
+            check(f"undo: the bot cannot {v_} it again", True)
+    auu = {x[0] for x in db.connect().execute("SELECT action FROM audit WHERE target=?", (str(u),)).fetchall()}
+    check("undo: no human label in the audit", auu == {"review:bot_reject", "review:bot_release"}, str(auu))
+
     # ---------------------------------------------------------------- the switch, runner side
     import review_bot as runner            # tools/review_bot.py
     def row(bot, rule):
@@ -289,10 +303,37 @@ try:
     check("switch: never sends a reported card", not runner.standing_send(row("not", "repeat"), {"reported": True}, "live"))
     check("switch: a standing unsure/same is not a hide",
           not runner.standing_send(row("unsure", ""), {}, "live") and not runner.standing_send(row("same", "group"), {}, "live"))
+    # ---------------------------------------------------------------- under 10% = auto-reject
+    A = runner.auto_reject
+    check("under10: .0999 goes, .10 stays", A(.0999, "unsure", None, {}, "live") and not A(.10, "unsure", None, {}, "live"))
+    check("under10: a grouped look-alike goes too", A(.05, "same", None, {}, "live"))
+    check("under10: never answered, reported, given-back or already ruled cards, nor outside live",
+          not (A(.05, "unsure", "cop", {}, "live") or A(.05, "unsure", None, {"reported": True}, "live")
+               or A(.05, "unsure", None, {"bot_released": 1}, "live") or A(.05, "not", None, {}, "live")
+               or A(None, "unsure", None, {}, "live") or A(.05, "unsure", None, {}, "parked")))
+    check("under10: a given-back card is not re-sent", not runner.standing_send(row("not", "under10"), {"bot_released": 1}, "live"))
+    runner.AUTO_LOG, runner.AUTO_UNDO = SCRATCH / "auto.csv", SCRATCH / "undo.json"
+    runner.auto_note("rejected", "b1", [(1, .01, "cam, a")]); runner.auto_note("rejected", "b2", [(2, .02, "c"), (3, .03, "c")])
+    s_ = runner.auto_summary()
+    check("under10: the log counts all and names the last batch", s_["n"] == 3 and s_["last"] == {"batch": "b2", "n": 2}, str(s_))
+    calls, sets = [], []
+    class M_:
+        def set_bot(self, i, d, mo): sets.append((i, d["verdict"]))
+        def commit(self): pass
+    real_send = runner.send_box
+    runner.send_box = lambda a_, req: calls.append(req) or {"ok": True}
+    pen_u = {"2": {"bot": {"verdict": "not"}}}                 # 3 was answered by a person since
+    check("undo: nothing asked, nothing done", runner.undo_auto(None, M_(), {"pen": pen_u}) == 0 and not calls)
+    runner.AUTO_UNDO.write_text('{"batch": "b2"}')
+    n = runner.undo_auto(None, M_(), {"pen": pen_u})
+    runner.send_box = real_send
+    check("undo: gives back the last batch, once", n == 1 and calls == [{"bot": [{"id": 2, "verdict": "release"}]}]
+          and sets == [(2, "unsure")] and pen_u["2"].get("bot_released") and not runner.AUTO_UNDO.exists(), str((n, calls, sets)))
+    check("undo: then the batch before it is the last", runner.auto_summary()["last"] == {"batch": "b1", "n": 1})
     # ---------------------------------------------------------------- the wall: suggestions only
     W = {1: (.9995, None, None), 2: (.89, None, None), 3: (.9999, "not", None), 4: (.9999, "same", None),
          5: (.9999, None, "cop"), 6: (.9999, None, None), 7: (None, None, None), 8: (.9999, "same", None)}
-    get = lambda i: {"p": W[i][0], "bot": W[i][1], "human": W[i][2], "ts": i, "node": "n"} if i in W else None  # noqa: E731
+    get = lambda i: {"p": W[i][0], "bot": W[i][1], "human": W[i][2], "ts": i, "node": "n", "rep_of": 1 if W[i][1] == "same" else None} if i in W else None  # noqa: E731
     pen_ = {str(i): {} for i in list(W) + [9]}
     pen_["6"] = {"reported": True}
     pen_["8"] = {"bot_released": True}
@@ -300,6 +341,9 @@ try:
     check("wall: likely ones first, then unsure; none answered, hid, grouped or reported", got == [8, 1, 2], str(got))
     got = [(r["id"], r["sure"]) for r in runner.wall_picks({"pen": pen_}, get, {"8": "CHASER", "1": ""})]
     check("wall: lettering that is not police is never a police pick", got == [(1, True), (8, False), (2, False)], str(got))
+    pen_["1"] = {"bot": {"verdict": "not"}}
+    got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get)]
+    check("wall: a look-alike whose lead was hidden comes back on its own", 4 in got, str(got))
     pic = SCRATCH / "77.jpg"; pic.write_bytes(b"x")
     check("wall: an unread picture waits", not runner.wall_ready(pic, {}) and runner.wall_ready(pic, {"77": ""}))
     os.utime(pic, (1, 1))

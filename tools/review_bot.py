@@ -25,6 +25,8 @@ THE SWITCH
                the pen model keeps running in shadow. Replayed over 11-27..12-01 these
                rules hid 34% of the junk and 0 of 634 real police.
       live     send the pen model's "not" rulings as well
+               Also hides every waiting card under 10% police (AUTO_REJECT, his rule 12-23):
+               logged in data/review_bot/auto_rejected.csv, undone from the Police wall.
   `parked` and `live` ALSO need --live on the command line, so neither a stray file nor a
   stray flag can turn it on alone. To switch off, write "off" (or "shadow") in that file: the
   next pass obeys. Nothing has to be deleted or restarted.
@@ -37,6 +39,7 @@ WHERE IT RUNS
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import io
 import json
@@ -165,7 +168,95 @@ def standing_send(row, meta: dict, m: str) -> bool:
     """
     return (m in ("parked", "live") and row is not None and row["bot"] == "not"
             and acts_on(m, row["bot_rule"] or "") and not meta.get("reported")
+            and not meta.get("bot_released")
             and (meta.get("bot") or {}).get("verdict") != "not")
+
+
+# His rule 12-23: "Auto reject anything under 10% for the bot". Hidden on the box like every other bot
+# ruling (actor `bot`, never a person's label), logged below, and his to undo from the Police wall.
+AUTO_REJECT = 0.10
+AUTO_RULE = "under10"
+AUTO_LOG = DATA / "review_bot" / "auto_rejected.csv"      # a file he can open: one line per card, newest last
+AUTO_UNDO = DATA / "review_bot" / "auto_undo.json"        # {"batch": "..."} written by the wall's Undo button
+
+
+def auto_reject(p, bot, human, meta: dict, m: str) -> bool:
+    """Is this waiting card the under-10% rule's? `bot` = its ruling so far (unsure or grouped)."""
+    return (m == "live" and p is not None and p < AUTO_REJECT and human is None and bot in ("unsure", "same")
+            and not meta.get("reported") and not meta.get("bot_released"))
+
+
+def auto_ruling(sid: int, p: float) -> dict:
+    return {"sid": sid, "verdict": "not", "p": p, "rule": AUTO_RULE, "decided_by": "bot",
+            "reason": f"scored {p:.1%} police, under the {AUTO_REJECT:.0%} auto-reject line"}
+
+
+def auto_note(action: str, batch: str, rows: list) -> None:
+    """Add lines to the log. rows = [(id, score, camera)]."""
+    if not rows:
+        return
+    first = not AUTO_LOG.exists()
+    with open(AUTO_LOG, "a", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        if first:
+            w.writerow(["time", "action", "id", "score", "camera", "batch"])
+        now = time.strftime("%Y-%m-%d %H:%M:%S")
+        w.writerows([now, action, i, f"{p:.4f}", cam, batch] for i, p, cam in rows)
+
+
+def auto_batches() -> dict:
+    """batch -> {id: (score, camera)} still standing, oldest first. An undone batch is gone."""
+    out: dict = {}
+    try:
+        with open(AUTO_LOG, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r["action"] == "rejected":
+                    out.setdefault(r["batch"], {})[int(r["id"])] = (float(r["score"]), r["camera"])
+                elif r["action"] == "undone":
+                    out.pop(r["batch"], None)
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def auto_summary() -> dict:
+    b = auto_batches()
+    last = next(reversed(b), None)
+    return {"n": sum(map(len, b.values())), "under": AUTO_REJECT, "log": str(AUTO_LOG).replace("\\", "/"),
+            "last": {"batch": last, "n": len(b[last])} if last else None}
+
+
+def undo_auto(args, mem: rb.Memory, box: dict) -> int:
+    """His Undo tap: give the cards of that batch back to him, and keep the bot off them."""
+    try:
+        batch = str(json.loads(AUTO_UNDO.read_text(encoding="utf-8"))["batch"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0
+    cards = auto_batches().get(batch) or {}
+    send = [{"id": i, "verdict": "release"} for i in cards
+            if ((box["pen"].get(str(i)) or {}).get("bot") or {}).get("verdict") == "not"]
+    if send:
+        res = send_box(args, {"bot": send})
+        bad = {int(e["id"]) for e in res.get("errors") or [] if str(e.get("id")).isdigit()}
+        if bad:
+            print(f"undo: the box refused {len(bad)}: {res.get('errors')}", file=sys.stderr)
+        send = [it for it in send if it["id"] not in bad]
+    for it in send:
+        i = it["id"]
+        meta = box["pen"][str(i)]
+        meta.pop("bot", None)
+        meta["bot_released"] = time.time()
+        mem.set_bot(i, {"p": cards[i][0], "verdict": "unsure", "rule": "", "reason": "auto-reject undone"}, "live")
+    mem.commit()
+    auto_note("undone", batch, [(i, *c) for i, c in cards.items()])
+    AUTO_UNDO.unlink(missing_ok=True)
+    return len(send)
+
+
+def send_box(args, req: dict) -> dict:
+    out = ssh(args, f"cd {args.remote} && sudo -u sparrow .venv/bin/python3 tools/box_publish.py",
+              json.dumps(req).encode("utf-8"), timeout=180)
+    return json.loads(out.decode("utf-8").strip().splitlines()[-1])
 
 
 WALL = DATA / "review_bot" / "wall"     # <sid>.jpg + wall.json, read by the operator's private page
@@ -196,6 +287,14 @@ def wall_picks(box: dict, get, words: dict | None = None) -> list:
     says it is not police (12-23, STORM CHASER) is never `sure`, whatever it scored; `word` says why.
     Hidden cards, look-alikes filed under a lead, and public reports are left out.
     """
+    def lead_waits(row, meta) -> bool:
+        """Its lead card is still in front of a person. If not, nobody would ever answer this one."""
+        root = (meta.get("bot") or {}).get("root") or row["rep_of"]
+        lead = box["pen"].get(str(root))
+        r = get(int(root)) if lead is not None else None
+        return (r is not None and r["bot"] != "not"
+                and (lead.get("bot") or {}).get("verdict") not in ("not", "same"))
+
     out = []
     for s, meta in box["pen"].items():
         row = get(int(s))
@@ -203,9 +302,11 @@ def wall_picks(box: dict, get, words: dict | None = None) -> list:
             continue
         if meta.get("reported") or row["bot"] == "not":
             continue
-        if (meta.get("bot") or {}).get("verdict") in ("not", "same"):
+        if (meta.get("bot") or {}).get("verdict") == "not":
             continue
-        if row["bot"] == "same" and not meta.get("bot_released"):
+        grouped = (meta.get("bot") or {}).get("verdict") == "same" or (
+            row["bot"] == "same" and not meta.get("bot_released"))
+        if grouped and lead_waits(row, meta):
             continue
         word = (words or {}).get(s) or ""
         out.append({"id": int(s), "ts": row["ts"], "p": round(float(row["p"]), 5),
@@ -238,7 +339,7 @@ def write_wall(args, mem: rb.Memory, box: dict) -> int:
                                   else (WALL / f"{r['id']}.jpg").exists())]
     tmp = WALL / "wall.tmp"
     tmp.write_text(json.dumps({"built": time.time(), "bar": WALL_BAR, "pen": len(box["pen"]),
-                               "to_read": to_read, "picks": picks}), encoding="utf-8")
+                               "to_read": to_read, "auto": auto_summary(), "picks": picks}), encoding="utf-8")
     os.replace(tmp, WALL / "wall.json")
     for s in have - keep:
         (WALL / f"{s}.jpg").unlink(missing_ok=True)
@@ -268,6 +369,8 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
         mem.set_human(int(target), HUMAN[action], actor or "", float(ts))
     mem.meta("audit_ts", str(newest))
     mem.commit()                              # never hold the file while waiting on the network
+    undone = undo_auto(args, mem, box)
+    batch, camera = time.strftime("%Y-%m-%d %H:%M:%S"), {}
     new = [int(s) for s in box["pen"] if mem.get(int(s)) is None]
     counts = {"pen": len(box["pen"]), "new": len(new), "not": 0, "cop": 0, "unsure": 0, "sent": 0}
     tmp = Path(tempfile.mkdtemp(prefix="review_bot_"))
@@ -298,7 +401,16 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
             sid = int(s_)
             row = mem.get(sid)
             meta = box["pen"][s_]
+            if row is not None:
+                camera[sid] = row["node"] or ""
             if row is not None and row["bot"] is not None:
+                if auto_reject(row["p"], row["bot"], row["human"], meta, m):
+                    d = auto_ruling(sid, float(row["p"]))
+                    mem.set_bot(sid, d, m)
+                    rb.log_decision(d, m, {"node": row["node"], "ts": row["ts"], "head": row["head"]})
+                    counts["not"] += 1
+                    send.append({k: d[k] for k in ("verdict", "p", "rule", "reason")} | {"id": sid})
+                    continue
                 if standing_send(row, meta, m):
                     mem.c.execute("UPDATE items SET bot_mode=? WHERE sid=?", (m, sid))
                     counts["standing"] = counts.get("standing", 0) + 1
@@ -313,6 +425,8 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
             # A card somebody REPORTED is in the pen for a different question. Never the bot's.
             if meta.get("reported"):
                 d.update(verdict="unsure", rule="", reason="reported by the public: a person decides")
+            if auto_reject(d.get("p"), d["verdict"], row["human"], meta, m):
+                d = auto_ruling(sid, float(d["p"]))
             # In `parked` mode the model's own rulings are not sent: they stay shadow, and are
             # recorded as shadow so `report` can keep scoring them against what people say.
             acts = d["verdict"] == "not" and acts_on(m, d["rule"])
@@ -368,13 +482,16 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
                 req["bot_sweep_days"] = SWEEP_DAYS
                 mem.meta("sweep_at", str(time.time()))
                 mem.commit()
-            payload = json.dumps(req).encode("utf-8")
-            out = ssh(args, f"cd {args.remote} && sudo -u sparrow .venv/bin/python3 tools/box_publish.py",
-                      payload, timeout=180)
-            res = json.loads(out.decode("utf-8").strip().splitlines()[-1])
+            res = send_box(args, req)
+            bad = {str(e.get("id")) for e in res.get("errors") or []}
+            auto = [(it["id"], float(it["p"]), camera.get(it["id"], "")) for it in send
+                    if it.get("rule") == AUTO_RULE and str(it["id"]) not in bad]
+            auto_note("rejected", batch, auto)
+            counts["auto"] = len(auto)
             counts["sent"] = int(res.get("bot", 0))
             if not res.get("ok"):
                 print(f"box refused some bot rulings: {res.get('errors')}", file=sys.stderr)
+        counts["undone"] = undone
         counts["wall"] = write_wall(args, mem, box)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -451,6 +568,7 @@ def main() -> None:
                 print(f"{time.strftime('%H:%M:%S')} [{m}] pen {c['pen']}, new {c['new']}: "
                       f"not {c['not']}, cop {c['cop']}, unsure {c['unsure']}, grouped {c.get('same', 0)}, "
                       f"standing {c.get('standing', 0)}, to hide {c.get('hide', 0)}, sent {c['sent']}, "
+                      f"under 10% {c.get('auto', 0)}, undone {c.get('undone', 0)}, "
                       f"wall {c.get('wall', 0)}", flush=True)
             except Exception as exc:                               # noqa: BLE001
                 print(f"{time.strftime('%H:%M:%S')} pass failed: {exc}", file=sys.stderr, flush=True)

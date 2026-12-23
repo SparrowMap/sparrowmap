@@ -270,6 +270,17 @@ def bot_one(item: dict) -> None:
     if meta.get("reported"):
         raise ValueError("a reported card is a person's to answer")
     verdict = item.get("verdict") or "not"
+    if verdict == "release":
+        # Undo of the bot's own hide (12-23): the card is a person's again and the bot stays off it.
+        if (meta.get("bot") or {}).get("verdict") != "not":
+            raise ValueError("the bot did not hide this card")
+        meta.pop("bot")
+        meta["bot_released"] = time.time()
+        _rewrite_meta(rm, meta)
+        db.audit("review:bot_release", str(sid), actor="bot", ip="")
+        return
+    if meta.get("bot_released"):
+        raise ValueError("a person took this card back from the bot")
     if verdict == "same":
         # A look-alike of another pen card on the same camera. Not a rejection: the card is
         # filed under its lead and a person's answer to the lead settles it (review_api).
