@@ -401,8 +401,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **beta.py** (188 lines): Run the contributor beta from the desktop.
   ssh 40, box_py 52, cmd_setup 61, cmd_invite 77, cmd_revoke 97, cmd_tokens 109, api 121, cmd_board 137, main 169
 - **beta_setup.sh** (141 lines): Stand up (or refresh) the contributor beta on the live box. Idempotent.
-- **box_publish.py** (360 lines): Handle head-scored contributor crops on the public mirror.
-  _inbox_paths 49, _review_paths 53, _delete 57, _attach_snap 62, review_one 88, publish_one 135, reject_one 178, discard_one 211, _rewrite_meta 240, bot_one 253, bot_sweep 291, main 326, run 337
+- **box_publish.py** (371 lines): Handle head-scored contributor crops on the public mirror.
+  _inbox_paths 49, _review_paths 53, _delete 57, _attach_snap 62, review_one 88, publish_one 135, reject_one 178, discard_one 211, _rewrite_meta 240, bot_one 253, bot_sweep 302, main 337, run 348
 - **box_retract.py** (59 lines): Retract published sightings on the public mirror, by id.
   list_published 24, main 40
 - **box_review.py** (109 lines): The human gate for contributor government-calls, on the public mirror.
@@ -596,8 +596,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (466 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 76, ssh 84, read_box 93, fetch_crops 114, note_files 129, acts_on 153, standing_send 158, wall_words 181, wall_picks 188, wall_ready 217, write_wall 225, his_game_running 248, one_pass 256, report 384, main 402
+- **review_bot.py** (584 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 79, ssh 87, read_box 96, fetch_crops 117, note_files 132, acts_on 156, standing_send 161, auto_reject 183, auto_ruling 189, auto_note 194, auto_batches 207, auto_summary 222, undo_auto 229, send_box 256, wall_words 272, wall_picks 279, lead_waits 290, wall_ready 318, write_wall 326, his_game_running 349, one_pass 357, report 501, main 519
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -698,8 +698,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
   ok 14, clone 15, seal 18, trial 25, establish 31, main 42
-- **test_review_bot.py** (319 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
-  check 44, unit 53, near 58, fresh 71, card 152, row 278
+- **test_review_bot.py** (363 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+  check 44, unit 53, near 58, fresh 71, card 152, row 292
 - **test_rv_gate.py** (79 lines): The review gate's helpers must all exist.
   inline_script 39, main 46
 - **test_security_not_police.py** (101 lines): A marked PRIVATE SECURITY vehicle must never publish as police.
