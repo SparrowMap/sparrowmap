@@ -48,12 +48,16 @@ def twin_owner(db):
     """A lookup: node id of a relayed copy -> (the owner's node, reason if none)."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import public_cams as pc
+    from find_twin_cams import relayed_ref
     every = {n["id"]: n for n in db.nodes(active_only=False)}
     creds = pc.creds_by_name([n for n in every.values() if n.get("kind") == "public_cam"])
     joined: dict = {}
 
     def owner(node_id):
-        ref = pc.TWINS.get(pc.ref_of((every.get(node_id) or {}).get("name") or ""))
+        mine = pc.ref_of((every.get(node_id) or {}).get("name") or "")
+        # not picture-matched (one of the two was dark): Illinois still writes
+        # Indiana's own camera id into its ref, and that names the owner
+        ref = pc.TWINS.get(mine) or relayed_ref({"ref": mine.partition(":")[2]})
         if not ref:
             return None, "its camera is not a relayed copy (cam_twins.json)"
         src = ref.split(":")[0]
