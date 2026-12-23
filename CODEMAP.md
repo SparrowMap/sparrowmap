@@ -592,8 +592,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (377 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 68, ssh 76, read_box 85, fetch_crops 106, note_files 121, acts_on 145, standing_send 150, his_game_running 163, one_pass 171, report 297, main 315
+- **review_bot.py** (426 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 70, ssh 78, read_box 87, fetch_crops 108, note_files 123, acts_on 147, standing_send 152, wall_picks 169, write_wall 192, his_game_running 210, one_pass 218, report 345, main 363
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -694,7 +694,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
   ok 14, clone 15, seal 18, trial 25, establish 31, main 42
-- **test_review_bot.py** (296 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+- **test_review_bot.py** (305 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
   check 44, unit 53, near 58, fresh 71, card 152, row 278
 - **test_rv_gate.py** (79 lines): The review gate's helpers must all exist.
   inline_script 39, main 46
