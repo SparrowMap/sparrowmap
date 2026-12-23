@@ -14,7 +14,7 @@ WHAT A PASS DOES
   5. LIVE MODE ONLY: sends its "not" rulings to tools/box_publish.py on the box, which hides the
      card in the pile /rv already has ("Show the rejected ones") with the reason on it. Nothing
      is deleted, nothing is published; a person can open that pile and overrule it.
-  6. writes the near-certain police picks to data/review_bot/wall/ for the operator's wall page.
+  6. writes the likely police picks to data/review_bot/wall/ for the operator's wall page.
      Suggestions only: a person approves each batch there before anything reaches the map.
 
 THE SWITCH
@@ -52,6 +52,12 @@ from pathlib import Path
 os.environ.setdefault("HF_HUB_OFFLINE", "1")     # CLIP is cached; an expired HF login 401s every load
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+# The same packages on the fast disk, when this PC has them (as in detect/box_puller.py): loading
+# torch from the busy data disk took 17 minutes on 12-22.
+_FAST_LIBS = Path(os.environ.get("SPARROW_FAST_LIBS", "C:/sparrow_libs"))
+if (_FAST_LIBS / "torch").is_dir():
+    sys.path.insert(1, str(_FAST_LIBS))
 
 from detect import no_pyarrow  # noqa: E402,F401  (before anything that loads pandas: arrow.dll crash)
 from core import DATA                                    # noqa: E402
@@ -163,11 +169,13 @@ def standing_send(row, meta: dict, m: str) -> bool:
 
 
 WALL = DATA / "review_bot" / "wall"     # <sid>.jpg + wall.json, read by the operator's private page
-WALL_BAR = 0.999                         # only picks the pen model is this sure of are suggested
+# 0.90: of the cards people answered 12-01..12-22 the model scored this high, 2,178 were police and 68
+# were not, about 1 wrong in 33. A person checks every one, so the bar buys coverage, not certainty.
+WALL_BAR = 0.90
 
 
 def wall_picks(box: dict, get) -> list:
-    """Waiting cards the model is near-certain are police, newest first. SUGGESTIONS ONLY.
+    """Waiting cards the model thinks are police, newest first. SUGGESTIONS ONLY.
 
     His words 12-22: "I have to review it tho before they post to the map or videos." So this
     writes a local list and publishes nothing; a person's answer goes through /api/rv/verdict.

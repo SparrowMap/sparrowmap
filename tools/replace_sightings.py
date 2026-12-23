@@ -22,6 +22,7 @@ public and a contributor's position does not belong in it.
 
     python tools/replace_sightings.py --ids 1,2,3 --at LAT,LON
     python tools/replace_sightings.py --ids 1,2,3 --at LAT,LON --apply
+    python tools/replace_sightings.py --ids 1,2,3 --to-twin --max-m 50000
 """
 from __future__ import annotations
 
@@ -43,6 +44,30 @@ def _m(a, b) -> float:
     return 2 * R * math.asin(math.sqrt(h))
 
 
+def twin_owner(db):
+    """A lookup: node id of a relayed copy -> (the owner's node, reason if none)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import public_cams as pc
+    every = {n["id"]: n for n in db.nodes(active_only=False)}
+    creds = pc.creds_by_name([n for n in every.values() if n.get("kind") == "public_cam"])
+    joined: dict = {}
+
+    def owner(node_id):
+        ref = pc.TWINS.get(pc.ref_of((every.get(node_id) or {}).get("name") or ""))
+        if not ref:
+            return None, "its camera is not a relayed copy (cam_twins.json)"
+        src = ref.split(":")[0]
+        if src not in joined:         # the poller's own join: names get renumbered
+            idx = pc.dedupe_index(pc.raw_index(src), keep_twins=True)
+            joined[src] = {f"{c['src']}:{c['ref']}": c["node_id"]
+                           for c in pc.join_source(src, idx, creds)[0]}
+        nd = every.get(joined[src].get(ref))
+        if not nd or nd.get("status") != "active" or nd.get("superseded_by"):
+            return None, f"the owner's camera {ref} is not on the map"
+        return nd, ""
+    return owner
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ids", required=True, help="comma-separated sighting ids")
@@ -54,6 +79,12 @@ def main() -> int:
     # coordinates from anybody, so this mode takes none.
     ap.add_argument("--on-span", action="store_true",
                     help="re-place onto the sighting's own node's watched span")
+    # A camera one source relays from another (cam_twins.json) was sometimes
+    # listed at the wrong place. The OWNER's position is the true one and is
+    # already stored on the owner's node, so this mode takes none either.
+    ap.add_argument("--to-twin", action="store_true",
+                    help="move to the owner's camera when this one is a relayed "
+                         "copy (needs a larger --max-m)")
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--max-m", type=float, default=400.0,
                     help="refuse to move a sighting further than this")
@@ -63,9 +94,10 @@ def main() -> int:
     import nodes as node_mod
     import road
 
-    if bool(a.at) == bool(a.on_span):
-        print("pass exactly one of --at LAT,LON or --on-span")
+    if bool(a.at) + a.on_span + a.to_twin != 1:
+        print("pass exactly one of --at LAT,LON, --on-span or --to-twin")
         return 2
+    owner = twin_owner(db) if a.to_twin else None
     lat = lon = None
     if a.at:
         try:
@@ -88,7 +120,13 @@ def main() -> int:
             refused.append((sid, "no such sighting"))
             continue
         r = dict(row)
-        if a.on_span:
+        if a.to_twin:
+            nd, why = owner(r["node_id"])
+            if not nd:
+                refused.append((sid, why))
+                continue
+            snapped = node_mod.sighting_position(nd, seed=f"twin:{sid}")
+        elif a.on_span:
             n = conn.execute("SELECT * FROM nodes WHERE id=?",
                              (r["node_id"],)).fetchone()
             nd = dict(n) if n else None
