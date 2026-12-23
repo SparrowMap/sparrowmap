@@ -174,8 +174,11 @@ class Memory:
         self.path = Path(path)
         if str(path) != ":memory:":
             self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.c = sqlite3.connect(str(path), timeout=30)
+        self.c = sqlite3.connect(str(path), timeout=60)
         self.c.row_factory = sqlite3.Row
+        # WAL: somebody reading this file (a retrain, a count) no longer locks the bot out. In the
+        # old mode one long read cost 30 minutes of passes on 12-23 ("database is locked").
+        self.c.execute("PRAGMA journal_mode=WAL")
         self.c.executescript("""
             CREATE TABLE IF NOT EXISTS items(
               sid INTEGER PRIMARY KEY, node TEXT, ts REAL, emb BLOB, x BLOB, head REAL, p REAL,

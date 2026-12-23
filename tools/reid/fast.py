@@ -180,7 +180,11 @@ def read_wall(reader, limit: int = 15) -> int:
         done = json.loads(WALL_TEXT.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         done = {}
-    todo = sorted((p for p in WALL.glob("*.jpg") if p.stem not in done), key=lambda p: -int(p.stem))[:limit]
+    try:                                 # only likely police picks are read, not the whole pen
+        want = json.loads((WALL / "wall.json").read_text(encoding="utf-8")).get("to_read") or []
+    except (OSError, ValueError):
+        want = []
+    todo = [p for p in (WALL / f"{int(i)}.jpg" for i in want) if p.stem not in done and p.exists()][:limit]
     for p in todo:
         try:
             done[p.stem] = lettering.blocking_word(ocrmod.read_crop(reader, p, ocrmod.SCALE, p.stem))

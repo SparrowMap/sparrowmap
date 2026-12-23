@@ -297,9 +297,9 @@ try:
     pen_["6"] = {"reported": True}
     pen_["8"] = {"bot_released": True}
     got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get)]
-    check("wall: only likely cards nobody answered, hid, grouped or reported", got == [8, 1], str(got))
-    got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get, {"8": "CHASER", "1": ""})]
-    check("wall: a car whose lettering is not police is left out", got == [1], str(got))
+    check("wall: likely ones first, then unsure; none answered, hid, grouped or reported", got == [8, 1, 2], str(got))
+    got = [(r["id"], r["sure"]) for r in runner.wall_picks({"pen": pen_}, get, {"8": "CHASER", "1": ""})]
+    check("wall: lettering that is not police is never a police pick", got == [(1, True), (8, False), (2, False)], str(got))
     pic = SCRATCH / "77.jpg"; pic.write_bytes(b"x")
     check("wall: an unread picture waits", not runner.wall_ready(pic, {}) and runner.wall_ready(pic, {"77": ""}))
     os.utime(pic, (1, 1))

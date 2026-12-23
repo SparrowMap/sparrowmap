@@ -186,27 +186,32 @@ def wall_words() -> dict:
 
 
 def wall_picks(box: dict, get, words: dict | None = None) -> list:
-    """Waiting cards the model thinks are police, newest first. SUGGESTIONS ONLY.
+    """Every waiting card: likely police first (newest first), then the unsure ones, best score first.
+    SUGGESTIONS ONLY.
 
     His words 12-22: "I have to review it tho before they post to the map or videos." So this
     writes a local list and publishes nothing; a person's answer goes through /api/rv/verdict.
-    Hidden cards, look-alikes filed under a lead, and public reports are left out, and so is a
-    vehicle whose own lettering says it is not police (12-23, STORM CHASER). It stays in the pen.
+    `sure` = the page starts it as "police". An unsure card starts as "not sure" and is only sent if
+    he taps it (12-23: "there are 100 sightings that aren't in there yet"). A vehicle whose lettering
+    says it is not police (12-23, STORM CHASER) is never `sure`, whatever it scored; `word` says why.
+    Hidden cards, look-alikes filed under a lead, and public reports are left out.
     """
     out = []
     for s, meta in box["pen"].items():
         row = get(int(s))
-        if row is None or row["p"] is None or row["p"] < WALL_BAR or row["human"] is not None:
+        if row is None or row["p"] is None or row["human"] is not None:
             continue
-        if meta.get("reported") or row["bot"] == "not" or (words or {}).get(s):
+        if meta.get("reported") or row["bot"] == "not":
             continue
         if (meta.get("bot") or {}).get("verdict") in ("not", "same"):
             continue
         if row["bot"] == "same" and not meta.get("bot_released"):
             continue
+        word = (words or {}).get(s) or ""
         out.append({"id": int(s), "ts": row["ts"], "p": round(float(row["p"]), 5),
+                    "sure": row["p"] >= WALL_BAR and not word, "word": word,
                     "camera": row["node"] or "", "place": meta.get("place") or ""})
-    return sorted(out, key=lambda r: -(r["ts"] or 0))
+    return sorted(out, key=lambda r: (not r["sure"], -(r["ts"] or 0) if r["sure"] else -r["p"]))
 
 
 def wall_ready(pic: Path, words: dict) -> bool:
@@ -227,10 +232,13 @@ def write_wall(args, mem: rb.Memory, box: dict) -> int:
     if need:
         fetch_crops(args, need, WALL)
     keep = {str(r["id"]) for r in picks}
-    picks = [r for r in picks if wall_ready(WALL / f"{r['id']}.jpg", words)]
+    to_read = [r["id"] for r in picks if r["p"] >= WALL_BAR and str(r["id"]) not in words]
+    # only a card that would start as "police" has to wait for its lettering to be read
+    picks = [r for r in picks if (wall_ready(WALL / f"{r['id']}.jpg", words) if r["sure"]
+                                  else (WALL / f"{r['id']}.jpg").exists())]
     tmp = WALL / "wall.tmp"
     tmp.write_text(json.dumps({"built": time.time(), "bar": WALL_BAR, "pen": len(box["pen"]),
-                               "picks": picks}), encoding="utf-8")
+                               "to_read": to_read, "picks": picks}), encoding="utf-8")
     os.replace(tmp, WALL / "wall.json")
     for s in have - keep:
         (WALL / f"{s}.jpg").unlink(missing_ok=True)
@@ -259,6 +267,7 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
             continue
         mem.set_human(int(target), HUMAN[action], actor or "", float(ts))
     mem.meta("audit_ts", str(newest))
+    mem.commit()                              # never hold the file while waiting on the network
     new = [int(s) for s in box["pen"] if mem.get(int(s)) is None]
     counts = {"pen": len(box["pen"]), "new": len(new), "not": 0, "cop": 0, "unsure": 0, "sent": 0}
     tmp = Path(tempfile.mkdtemp(prefix="review_bot_"))
@@ -444,7 +453,8 @@ def main() -> None:
                       f"standing {c.get('standing', 0)}, to hide {c.get('hide', 0)}, sent {c['sent']}, "
                       f"wall {c.get('wall', 0)}", flush=True)
             except Exception as exc:                               # noqa: BLE001
-                print(f"pass failed: {exc}", file=sys.stderr, flush=True)
+                print(f"{time.strftime('%H:%M:%S')} pass failed: {exc}", file=sys.stderr, flush=True)
+                mem.c.rollback()          # half a pass must not stay open and block the next one
                 if not args.interval:
                     raise
         if not args.interval:
