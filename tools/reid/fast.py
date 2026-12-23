@@ -170,21 +170,27 @@ WALL = REPO / "data" / "review_bot" / "wall"
 WALL_TEXT = REPO / "data" / "review_bot" / "wall_text.json"
 
 
-def read_wall(reader, limit: int = 15) -> int:
+def wall_todo(limit: int = 15) -> list:
+    """Pictures of likely police picks nobody has read yet (not the whole pen)."""
+    done = _json(WALL_TEXT, {})
+    ids = _json(WALL / "wall.json", {}).get("to_read") or []
+    return [p for p in (WALL / f"{int(i)}.jpg" for i in ids) if p.stem not in done and p.exists()][:limit]
+
+
+def _json(path: Path, empty):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return empty
+
+
+def read_wall(reader) -> int:
     """Check the Police wall's new pictures for lettering that is not police (see lettering.py).
 
     Writes {sighting id: blocking word or ""} for tools/review_bot.py. The text itself is never
-    kept or logged: these vehicles are unconfirmed. `limit` keeps confirmed rows from waiting.
+    kept or logged: these vehicles are unconfirmed.
     """
-    try:
-        done = json.loads(WALL_TEXT.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        done = {}
-    try:                                 # only likely police picks are read, not the whole pen
-        want = json.loads((WALL / "wall.json").read_text(encoding="utf-8")).get("to_read") or []
-    except (OSError, ValueError):
-        want = []
-    todo = [p for p in (WALL / f"{int(i)}.jpg" for i in want) if p.stem not in done and p.exists()][:limit]
+    done, todo = _json(WALL_TEXT, {}), wall_todo()
     for p in todo:
         try:
             done[p.stem] = lettering.blocking_word(ocrmod.read_crop(reader, p, ocrmod.SCALE, p.stem))
@@ -237,9 +243,13 @@ def main() -> None:
                         if reader is None:
                             reader = ocrmod.make_reader()
                         one_pass(reader)
-                        read_wall(reader)
                     finally:
                         held.close()
+                # outside the lock: it shares no file with run.py, whose hourly pass can take long
+                if wall_todo():
+                    if reader is None:
+                        reader = ocrmod.make_reader()
+                    read_wall(reader)
         except Exception as exc:      # the box or the network blinked: try again next pass
             log(f"pass failed: {exc.__class__.__name__}: {exc}")
         if args.once:
