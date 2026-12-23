@@ -578,8 +578,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 31
 
 ### tools/
-- **replace_sightings.py** (145 lines): Move named sightings to a position a HUMAN says they belong at.
-  _m 36, main 46
+- **replace_sightings.py** (183 lines): Move named sightings to a position a HUMAN says they belong at.
+  _m 37, twin_owner 47, owner 55, main 71
 - **resnap_nodes.py** (143 lines): Give existing nodes a watched road span, and move their sightings onto it.
   main 41
 - **resnap_sightings.py** (143 lines): Put already-published sightings back on the road they were on.
@@ -592,8 +592,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (426 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 70, ssh 78, read_box 87, fetch_crops 108, note_files 123, acts_on 147, standing_send 152, wall_picks 169, write_wall 192, his_game_running 210, one_pass 218, report 345, main 363
+- **review_bot.py** (434 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 76, ssh 84, read_box 93, fetch_crops 114, note_files 129, acts_on 153, standing_send 158, wall_picks 177, write_wall 200, his_game_running 218, one_pass 226, report 353, main 371
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
