@@ -562,8 +562,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 25
 - **export.py** (82 lines): ON THE BOX: dump every published police/gov sighting + its crop for the desktop.
   main 39
-- **fast.py** (251 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
-  log 64, ssh 68, scp 74, game_running 79, lock 85, one_pass 110, read_wall 173, main 202
+- **fast.py** (261 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
+  log 64, ssh 68, scp 74, game_running 79, lock 85, one_pass 110, wall_todo 173, _json 180, read_wall 187, main 208
 - **lettering.py** (49 lines): Does the lettering on a vehicle say it is NOT police? Used for the Police wall (tools/review_bot.py).
   _like 27, blocking_word 32
 - **link.py** (739 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
