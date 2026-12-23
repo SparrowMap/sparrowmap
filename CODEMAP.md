@@ -127,8 +127,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   claim 45
 - **relay.py** (942 lines): The business bridge: an IP camera feeds SparrowMap without sending video.
   model_path 69, _sha256 108, resolve_source 161, open_stream 178, redact 226, letterbox 241, iou 252, decode 262, crop_of 290, _looks_like_plate 364, class Plates 373, __init__ 377, read 387, legible_crop 435, hold_full 467, beat_loop 475, _nmea_deg 532, _gps_nmea 540, _gps_gpsd 573, start_gps 603, gps_fix 615, enroll 627, post 651, main 669
-- **review_bot.py** (363 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
-  features 72, _sigmoid 81, class Model 85, __init__ 88, looks_like 153, class Memory 166, __init__ 173, add 189, set_human 198, set_bot 204, commit 210, get 213, meta 216, repeat 224, _root 269, _is_mobile 281, group_pending 287, judge 323, log_decision 355
+- **review_bot.py** (366 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
+  features 72, _sigmoid 81, class Model 85, __init__ 88, looks_like 153, class Memory 166, __init__ 173, add 192, set_human 201, set_bot 207, commit 213, get 216, meta 219, repeat 227, _root 272, _is_mobile 284, group_pending 290, judge 326, log_decision 358
 - **run_live.py** (1040 lines): The camera node. Watches a live stream until stopped.
   ensure_signing_key 77, main 121, _sigint 222, _hold_fullres 506, _held_ids 540, _drop_decided 545, _send_fullres 556, frame_usable 611, claim_single_instance 631, overlay_publish 693, overlay_loop 709, heartbeat_loop 735, evaluate 816, push_confirm 871, handle_pass 889, post_one 928
 - **run_stills.py** (82 lines): Test plate localisation + OCR on real still photographs.
@@ -562,8 +562,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 25
 - **export.py** (82 lines): ON THE BOX: dump every published police/gov sighting + its crop for the desktop.
   main 39
-- **fast.py** (247 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
-  log 64, ssh 68, scp 74, game_running 79, lock 85, one_pass 110, read_wall 173, main 198
+- **fast.py** (251 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
+  log 64, ssh 68, scp 74, game_running 79, lock 85, one_pass 110, read_wall 173, main 202
 - **lettering.py** (49 lines): Does the lettering on a vehicle say it is NOT police? Used for the Police wall (tools/review_bot.py).
   _like 27, blocking_word 32
 - **link.py** (739 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
@@ -596,8 +596,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (456 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 76, ssh 84, read_box 93, fetch_crops 114, note_files 129, acts_on 153, standing_send 158, wall_words 181, wall_picks 188, wall_ready 212, write_wall 220, his_game_running 240, one_pass 248, report 375, main 393
+- **review_bot.py** (466 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 76, ssh 84, read_box 93, fetch_crops 114, note_files 129, acts_on 153, standing_send 158, wall_words 181, wall_picks 188, wall_ready 217, write_wall 225, his_game_running 248, one_pass 256, report 384, main 402
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
