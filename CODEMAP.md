@@ -28,7 +28,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (335 code files; 0 without a purpose line)
+## Files (336 code files; 0 without a purpose line)
 
 
 ### ./
@@ -562,8 +562,10 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 25
 - **export.py** (82 lines): ON THE BOX: dump every published police/gov sighting + its crop for the desktop.
   main 39
-- **fast.py** (216 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
-  log 63, ssh 67, scp 73, game_running 78, lock 84, one_pass 109, main 168
+- **fast.py** (247 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
+  log 64, ssh 68, scp 74, game_running 79, lock 85, one_pass 110, read_wall 173, main 198
+- **lettering.py** (49 lines): Does the lettering on a vehicle say it is NOT police? Used for the Police wall (tools/review_bot.py).
+  _like 27, blocking_word 32
 - **link.py** (739 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
   clean 136, _word_match 140, _phrase_match 165, agency_of 181, city_of 251, units_of 315, is_phone_number 387, joins_visits 402, km 407, region_of 413, agencies_clash 425, _town 433, same_car 437, number_groups 447, group_reason 464, is_burned_date 492, class DSU 505, __init__ 506, find 507, union 512, marking_of 515, main 578
 - **ocr.py** (146 lines): Read the text painted on each published patrol-car crop (PaddleOCR).
@@ -594,8 +596,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (434 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 76, ssh 84, read_box 93, fetch_crops 114, note_files 129, acts_on 153, standing_send 158, wall_picks 177, write_wall 200, his_game_running 218, one_pass 226, report 353, main 371
+- **review_bot.py** (456 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 76, ssh 84, read_box 93, fetch_crops 114, note_files 129, acts_on 153, standing_send 158, wall_words 181, wall_picks 188, wall_ready 212, write_wall 220, his_game_running 240, one_pass 248, report 375, main 393
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -696,7 +698,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
   ok 14, clone 15, seal 18, trial 25, establish 31, main 42
-- **test_review_bot.py** (305 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+- **test_review_bot.py** (319 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
   check 44, unit 53, near 58, fresh 71, card 152, row 278
 - **test_rv_gate.py** (79 lines): The review gate's helpers must all exist.
   inline_script 39, main 46
