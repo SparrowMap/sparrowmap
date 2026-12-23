@@ -578,8 +578,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 31
 
 ### tools/
-- **replace_sightings.py** (183 lines): Move named sightings to a position a HUMAN says they belong at.
-  _m 37, twin_owner 47, owner 55, main 71
+- **replace_sightings.py** (187 lines): Move named sightings to a position a HUMAN says they belong at.
+  _m 37, twin_owner 47, owner 56, main 75
 - **resnap_nodes.py** (143 lines): Give existing nodes a watched road span, and move their sightings onto it.
   main 41
 - **resnap_sightings.py** (143 lines): Put already-published sightings back on the road they were on.
