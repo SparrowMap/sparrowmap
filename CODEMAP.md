@@ -127,8 +127,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   claim 45
 - **relay.py** (942 lines): The business bridge: an IP camera feeds SparrowMap without sending video.
   model_path 69, _sha256 108, resolve_source 161, open_stream 178, redact 226, letterbox 241, iou 252, decode 262, crop_of 290, _looks_like_plate 364, class Plates 373, __init__ 377, read 387, legible_crop 435, hold_full 467, beat_loop 475, _nmea_deg 532, _gps_nmea 540, _gps_gpsd 573, start_gps 603, gps_fix 615, enroll 627, post 651, main 669
-- **review_bot.py** (366 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
-  features 72, _sigmoid 81, class Model 85, __init__ 88, looks_like 153, class Memory 166, __init__ 173, add 192, set_human 201, set_bot 207, commit 213, get 216, meta 219, repeat 227, _root 272, _is_mobile 284, group_pending 290, judge 326, log_decision 358
+- **review_bot.py** (398 lines): The review bot: a second reader for the review pen, so a person sees fewer junk cards.
+  _memory_path 61, features 86, _sigmoid 95, class Model 99, __init__ 102, looks_like 167, class Memory 180, __init__ 187, add 213, set_human 222, set_bot 228, commit 234, backup 237, get 248, meta 251, repeat 259, _root 304, _is_mobile 316, group_pending 322, judge 358, log_decision 390
 - **run_live.py** (1040 lines): The camera node. Watches a live stream until stopped.
   ensure_signing_key 77, main 121, _sigint 222, _hold_fullres 506, _held_ids 540, _drop_decided 545, _send_fullres 556, frame_usable 611, claim_single_instance 631, overlay_publish 693, overlay_loop 709, heartbeat_loop 735, evaluate 816, push_confirm 871, handle_pass 889, post_one 928
 - **run_stills.py** (82 lines): Test plate localisation + OCR on real still photographs.
@@ -486,8 +486,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   measure 41, main 57
 - **gov_aircraft.py** (177 lines): Which government aircraft are flying over a box, right now.
   is_law_enforcement 83, build_registry 88, registry 113, main 126
-- **health_check.py** (297 lines): Is the network actually working, and did anybody just go live?
-  setup_output 40, get 71, load_state 77, save_state 84, check 91, main 245
+- **health_check.py** (312 lines): Is the network actually working, and did anybody just go live?
+  setup_output 42, get 73, load_state 79, save_state 86, check 93, main 260
 - **import_votes.py** (207 lines): Pull community votes home, score the voters, and apply what they agree on.
   fetch 45, main 52
 - **ingest_photos.py** (207 lines): Ingest hand-taken photos as LABELLED training data.
@@ -596,8 +596,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (584 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 79, ssh 87, read_box 96, fetch_crops 117, note_files 132, acts_on 156, standing_send 161, auto_reject 183, auto_ruling 189, auto_note 194, auto_batches 207, auto_summary 222, undo_auto 229, send_box 256, wall_words 272, wall_picks 279, lead_waits 290, wall_ready 318, write_wall 326, his_game_running 349, one_pass 357, report 501, main 519
+- **review_bot.py** (615 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 80, ssh 88, read_box 97, fetch_crops 118, note_files 133, acts_on 157, standing_send 162, auto_reject 184, auto_ruling 190, auto_note 195, auto_batches 208, auto_summary 223, undo_auto 230, send_box 257, wall_words 273, wall_picks 280, lead_waits 291, wall_ready 319, write_wall 327, his_game_running 350, one_pass 358, daily_backup 505, copy 518, report 530, main 548
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -698,7 +698,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
   ok 14, clone 15, seal 18, trial 25, establish 31, main 42
-- **test_review_bot.py** (363 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+- **test_review_bot.py** (386 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
   check 44, unit 53, near 58, fresh 71, card 152, row 292
 - **test_rv_gate.py** (79 lines): The review gate's helpers must all exist.
   inline_script 39, main 46
