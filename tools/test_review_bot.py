@@ -349,8 +349,31 @@ try:
     os.utime(pic, (1, 1))
     check("wall: but not for ever", runner.wall_ready(pic, {}) and not runner.wall_ready(SCRATCH / "78.jpg", {"78": ""}))
     sys.path.insert(0, str(Path(__file__).resolve().parent / "reid"))
+    st = SCRATCH / "botstate"
+    st.mkdir()
+    check("memory path: beside the bot's files by default", rb._memory_path(st) == st / "memory.db")
+    (st / "memory.path").write_text(f"{SCRATCH / 'fast' / 'memory.db'}\n", encoding="utf-8")
+    check("memory path: memory.path can move it", rb._memory_path(st) == SCRATCH / "fast" / "memory.db")
+    keep_mem, rb.MEMORY = rb.MEMORY, rb._memory_path(st)
+    try:
+        rb.Memory(rb.MEMORY)
+        gone = False
+    except FileNotFoundError:
+        gone = True
+    rb.MEMORY = keep_mem
+    check("memory path: a moved file that is missing stops the bot, never starts empty",
+          gone and not (SCRATCH / "fast" / "memory.db").exists())
+    bm = rb.Memory(st / "a.db")
+    bm.add(1, "n", 1.0, [0.0] * 4)
+    bm.commit()
+    bm.backup(st / "b.db")
+    back = rb.Memory(st / "b.db")
+    check("memory backup: the copy holds the card", back.get(1) is not None)
+    bm.c.close()
+    back.c.close()
+
     import lettering
-    say = lambda *t: lettering.blocking_word([[x, .95, [0, 0, 1, 1]] for x in t])  # noqa: E731
+    say =lambda *t: lettering.blocking_word([[x, .95, [0, 0, 1, 1]] for x in t])  # noqa: E731
     for t, want in ((("STORM", "CHASER"), "STORM"), (("STORMCHASER",), "CHASER"), (("SECURITY", "POLICE"), "SECURITY"),
                     (("JOE'S TOWING",), "TOWING"), (("POLICE", "TOW"), ""), (("PULICE", "TOW"), ""), (("SHCRIFT",), ""),
                     (("INTERCEPTOR", "UTILITY"), ""), (("HIGHWAY PATROL", "TOW"), ""), (("4715",), ""), ((), "")):

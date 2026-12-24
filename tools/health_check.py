@@ -35,6 +35,8 @@ BEAT_STALE_S = 300
 # A pen that only grows means nobody is reviewing; a pen that never fills when
 # police pass means the parker is broken. Both are worth saying out loud.
 PEN_BACKLOG_WARN = 40
+# The review bot passes every 5 minutes; a slow pass has taken 10.
+BOT_STALE_MIN = 30
 
 
 def setup_output() -> dict:
@@ -234,6 +236,19 @@ def check() -> dict:
             out["problems"].append("policy claims private plate lookup is possible")
     except Exception:
         pass
+
+    # --- is the review bot still passing ----------------------------------
+    # On 12-24 one pass sat 2.5 hours waiting on a busy disk. The process was alive and nothing
+    # said so: the Police wall just stopped filling. It writes wall.json at the end of each pass.
+    try:
+        wall = DATA / "review_bot" / "wall" / "wall.json"
+        old = (now - json.loads(wall.read_text(encoding="utf-8"))["built"]) / 60
+        if old > BOT_STALE_MIN:
+            out["problems"].append(f"review bot: no finished pass for {old:.0f} min (normal while a game runs)")
+    except FileNotFoundError:
+        pass                                  # this machine has no review bot
+    except (OSError, ValueError, KeyError) as exc:
+        out["problems"].append(f"review bot: wall.json unreadable: {exc}")
 
     if out["problems"]:
         out["ok"] = False

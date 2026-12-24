@@ -49,6 +49,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -498,6 +499,34 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
     return counts
 
 
+_copying = None
+
+
+def daily_backup() -> None:
+    """Once a day, copy a memory that lives on another drive back beside the bot's other files.
+
+    In a thread with its own connection: a slow disk must hold up the copy, never the passes."""
+    global _copying
+    if rb.MEMORY.parent == rb.STATE or (_copying and _copying.is_alive()):
+        return
+    try:
+        if time.time() - rb.BACKUP.stat().st_mtime < 86400:
+            return
+    except FileNotFoundError:
+        pass
+
+    def copy() -> None:
+        try:
+            t0 = time.time()
+            rb.Memory().backup()
+            print(f"{time.strftime('%H:%M:%S')} memory backed up in {time.time() - t0:.0f}s", flush=True)
+        except Exception as exc:                                       # noqa: BLE001
+            print(f"{time.strftime('%H:%M:%S')} memory backup failed: {exc}", file=sys.stderr, flush=True)
+
+    _copying = threading.Thread(target=copy, daemon=True)
+    _copying.start()
+
+
 def report(mem: rb.Memory) -> None:
     """Bot rulings against what people then said. Shadow rulings only: nobody saw them."""
     rows = mem.c.execute("SELECT bot, bot_rule, human, bot_mode FROM items "
@@ -570,6 +599,8 @@ def main() -> None:
                       f"standing {c.get('standing', 0)}, to hide {c.get('hide', 0)}, sent {c['sent']}, "
                       f"under 10% {c.get('auto', 0)}, undone {c.get('undone', 0)}, "
                       f"wall {c.get('wall', 0)}", flush=True)
+                if args.interval:
+                    daily_backup()
             except Exception as exc:                               # noqa: BLE001
                 print(f"{time.strftime('%H:%M:%S')} pass failed: {exc}", file=sys.stderr, flush=True)
                 mem.c.rollback()          # half a pass must not stay open and block the next one

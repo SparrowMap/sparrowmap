@@ -55,7 +55,21 @@ from core import DATA
 
 MODEL = DATA / "models" / "review_bot.npz"
 STATE = DATA / "review_bot"
-MEMORY = STATE / "memory.db"
+BACKUP = STATE / "memory_backup.db"
+
+
+def _memory_path(state: Path = STATE) -> Path:
+    """Where the memory file lives. data/review_bot/memory.path (one line) can point at a faster
+    drive: on 12-24 a busy hard disk held one pass for 2.5 hours. A file in the data folder, not
+    an environment variable, so the bot, a retrain and a count can never open two different ones."""
+    try:
+        p = (state / "memory.path").read_text(encoding="utf-8-sig").strip()
+    except FileNotFoundError:
+        p = ""
+    return Path(p) if p else state / "memory.db"
+
+
+MEMORY = _memory_path()
 DECISIONS = STATE / "decisions.jsonl"
 
 CLIP_CLASSES = ("police", "emergency", "gov_dot", "fleet", "civilian")
@@ -173,9 +187,16 @@ class Memory:
     def __init__(self, path: Path = MEMORY):
         self.path = Path(path)
         if str(path) != ":memory:":
+            # A moved memory that is not there (drive gone, wrong letter) must stop the bot. An
+            # empty new one would forget every parked truck and every answer without a word.
+            if self.path == MEMORY and MEMORY.parent != STATE and not self.path.exists():
+                raise FileNotFoundError(f"memory.path names {self.path}, which is missing; "
+                                        f"daily copy: {BACKUP}")
             self.path.parent.mkdir(parents=True, exist_ok=True)
         self.c = sqlite3.connect(str(path), timeout=60)
         self.c.row_factory = sqlite3.Row
+        # Room for the whole file (110 MB): the default 2 MB re-read every card from disk each pass.
+        self.c.execute("PRAGMA cache_size=-200000")
         # WAL: somebody reading this file (a retrain, a count) no longer locks the bot out. In the
         # old mode one long read cost 30 minutes of passes on 12-23 ("database is locked").
         self.c.execute("PRAGMA journal_mode=WAL")
@@ -212,6 +233,17 @@ class Memory:
 
     def commit(self) -> None:
         self.c.commit()
+
+    def backup(self, to: Path = BACKUP) -> None:
+        """A whole copy beside the other bot files, swapped in only when it is complete."""
+        tmp = Path(to).with_suffix(".tmp")
+        tmp.unlink(missing_ok=True)
+        out = sqlite3.connect(str(tmp))
+        try:
+            self.c.backup(out)
+        finally:
+            out.close()
+        tmp.replace(to)
 
     def get(self, sid: int):
         return self.c.execute("SELECT * FROM items WHERE sid=?", (int(sid),)).fetchone()
