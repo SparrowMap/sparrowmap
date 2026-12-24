@@ -397,7 +397,7 @@ def _pen_memory():
     head without the picture. 2,400 verdicts reached nobody between 12-12 and 12-22.
     """
     import sqlite3
-    path = DATA / "review_bot" / "memory.db"
+    from detect.review_bot import MEMORY as path      # memory.path may have moved it to a faster disk
     if not path.exists():
         return
     try:
