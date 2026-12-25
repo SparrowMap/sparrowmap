@@ -7,8 +7,12 @@ once: 4,175 of its police sightings were published in the 30 days before
 2026-12-22 and not one had a picture larger than 200px.
 
 THE RULES THIS KEEPS
-  - Nothing here is served, scored, shown to a reviewer or copied home. It leaves
-    only AFTER a human confirmed the vehicle: read by review_api._publish when
+  - Nothing here is served or published before a human decides. ONE exception, the
+    operator's rule of 2026-12-25: the cards on his own private wall are copied to
+    his own PC (tools/review_bot.py fetch_full), because nobody can read a door at
+    200px. He is the reviewer. They are deleted there when the card leaves the wall.
+    Every other reviewer still sees the 200px copy.
+  - For everything public it leaves only AFTER a human confirmed the vehicle: read by review_api._publish when
     the poller runs beside the hub, or sent to /api/sighting/fullres by a poller
     on another box when the bulk heartbeat asks for it (`want_full`).
   - Memory only (tmpfs). It is never written to a disk and a reboot empties it.

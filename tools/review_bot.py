@@ -44,6 +44,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -109,6 +110,11 @@ for f in glob.glob("{args.remote}/data/review/*.json"):
         pen[os.path.basename(f)[:-5]] = m
     except Exception:
         pass
+ids = [int(s) for s in pen if s.isdigit()]
+for k in range(0, len(ids), 800):
+    part = ids[k:k + 800]
+    for sid, node in c.execute("SELECT id, node_id FROM sightings WHERE id IN (%s)" % ",".join("?" * len(part)), part):
+        pen[str(sid)]["node_id"] = node
 print(json.dumps({{"v": v, "pen": pen}}))
 """
     out = ssh(args, "python3 -", py.encode("utf-8"))
@@ -125,6 +131,42 @@ def fetch_crops(args, sids: list, into: Path) -> None:
                 for m in t.getmembers():
                     if m.isfile() and m.name.endswith(".jpg") and "/" not in m.name.strip("./"):
                         (into / Path(m.name).name).write_bytes(t.extractfile(m).read())
+
+
+FULLHOLD = "/dev/shm/sparrow_fullhold"     # fullhold.HOLD on every box that polls cameras
+
+
+def fetch_full(args, sids: list, pen: dict, into: Path) -> bool:
+    """Copy the held full-size crops (fullhold.py, up to 900 px) of named pen cards. A read.
+
+    FOR THE OPERATOR'S OWN WALL ONLY (his rule 2026-12-25: he is the reviewer, and 200 px is too
+    small to read a door). They stay on this PC and go when the card leaves the wall. Matched by
+    sighting id AND node id: the beta hub numbers its own sightings. A camera box that does not
+    answer costs the big pictures of this pass, never the pass. False = ask again later.
+    """
+    want = {f"{int(s)}_{node}.jpg": int(s) for s in sids
+            if re.fullmatch(r"[A-Za-z0-9_-]+", node := str((pen.get(str(s)) or {}).get("node_id") or ""))}
+    if not want:
+        return True
+    into.mkdir(parents=True, exist_ok=True)
+    ok = True
+    for host in [args.box] + list(getattr(args, "cam_box", None) or []):
+        try:
+            raw = ssh(argparse.Namespace(box=host, key=args.key),
+                      f"cd {FULLHOLD} 2>/dev/null && tar -cf - --ignore-failed-read -T - 2>/dev/null; true",
+                      "\n".join(want).encode(), timeout=90)
+            if not raw:
+                continue
+            with tarfile.open(fileobj=io.BytesIO(raw)) as t:
+                for m in t.getmembers():
+                    if m.isfile() and m.name in want:
+                        tmp = into / f"{want[m.name]}.tmp"
+                        tmp.write_bytes(t.extractfile(m).read())
+                        os.replace(tmp, into / f"{want[m.name]}.jpg")
+        except (RuntimeError, OSError, tarfile.TarError, subprocess.TimeoutExpired) as exc:
+            print(f"full-size crops: a camera box did not answer ({type(exc).__name__})", file=sys.stderr)
+            ok = False
+    return ok
 
 
 CROP_FILES = DATA / "review_bot" / "crop_files.json"     # sid -> [bank file stem, sighting time]
@@ -261,6 +303,7 @@ def send_box(args, req: dict) -> dict:
 
 
 WALL = DATA / "review_bot" / "wall"     # <sid>.jpg + wall.json, read by the operator's private page
+WALL_FULL = WALL / "full"      # <id>.jpg, up to 900 px; PRIVATE, only for the operator
 # 0.90: of the cards people answered 12-01..12-22 the model scored this high, 2,178 were police and 68
 # were not, about 1 wrong in 33. A person checks every one, so the bar buys coverage, not certainty.
 WALL_BAR = 0.90
@@ -324,6 +367,59 @@ def wall_ready(pic: Path, words: dict) -> bool:
         return False
 
 
+_asked: dict = {}        # sid -> times the camera boxes were asked for its full-size crop
+
+
+def picture_px(p: Path) -> int:
+    """Longest side in pixels; 0 = there is no such picture."""
+    try:
+        from PIL import Image
+        with Image.open(p) as im:
+            return max(im.size)
+    except (OSError, ValueError):
+        return 0
+
+
+FULL_SCORES = DATA / "review_bot" / "full_scores.jsonl"
+
+
+def score_full(vid, model, mem, folder: Path = None, out: Path = None) -> int:
+    """Note what the models say about the LARGE picture of each wall card. Notes only: no ruling
+    reads this file. The models were fitted on 200px crops, and a rejected card's large picture is
+    deleted, so without these notes nobody could ever measure (or fit) them on large ones.
+    Join it to people's verdicts by sid."""
+    import base64
+    import cv2
+    import numpy as np
+    from detect import head
+    folder, out = folder or WALL_FULL, out or FULL_SCORES
+    done = set()
+    if out.exists():
+        for line in out.read_text(encoding="utf-8").splitlines():
+            try:
+                done.add(int(json.loads(line)["sid"]))
+            except (ValueError, KeyError):
+                continue
+    n = 0
+    for f in sorted(folder.glob("*.jpg")):
+        if not f.stem.isdigit() or int(f.stem) in done:
+            continue
+        img = cv2.imdecode(np.frombuffer(f.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            continue
+        r, row = vid.classify(img), mem.get(int(f.stem))
+        emb = r["_embedding"]
+        hc = head.score(emb, r["scores"], r["conf"], r["margin"])
+        x = rb.features(emb, r["scores"], r["conf"], r["margin"], hc)
+        rec = {"sid": int(f.stem), "at": time.time(), "px": max(img.shape[:2]), "head": hc, "p": model.p(x),
+               "head_200": row["head"] if row else None, "p_200": row["p"] if row else None,
+               "x": base64.b64encode(np.asarray(x, dtype=np.float16).tobytes()).decode()}
+        with out.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(rec) + "\n")
+        n += 1
+    return n
+
+
 def write_wall(args, mem: rb.Memory, box: dict) -> int:
     """Keep the wall's list and pictures on this PC in step with the pen."""
     words = wall_words()
@@ -333,6 +429,14 @@ def write_wall(args, mem: rb.Memory, box: dict) -> int:
     need = [r["id"] for r in picks if str(r["id"]) not in have]
     if need:
         fetch_crops(args, need, WALL)
+    # The largest picture there is, for him to open: his rule 2026-12-25 (POLICE-WALL-FULL-RES).
+    big = {f.stem for f in WALL_FULL.glob("*.jpg")}
+    ask = [r["id"] for r in picks if str(r["id"]) not in big and _asked.get(r["id"], 0) < 3]
+    if ask and fetch_full(args, ask, box["pen"], WALL_FULL):
+        for i in ask:                      # a car that was small in the frame never had a bigger one
+            _asked[i] = _asked.get(i, 0) + 1
+    for r in picks:
+        r["px"] = picture_px(WALL_FULL / f"{r['id']}.jpg")
     keep = {str(r["id"]) for r in picks}
     to_read = [r["id"] for r in picks if r["p"] >= WALL_BAR and str(r["id"]) not in words]
     # only a card that would start as "police" has to wait for its lettering to be read
@@ -344,6 +448,9 @@ def write_wall(args, mem: rb.Memory, box: dict) -> int:
     os.replace(tmp, WALL / "wall.json")
     for s in have - keep:
         (WALL / f"{s}.jpg").unlink(missing_ok=True)
+    for f in WALL_FULL.glob("*.jpg"):
+        if f.stem not in keep:
+            f.unlink(missing_ok=True)
     return len(picks)
 
 
@@ -494,6 +601,10 @@ def one_pass(args, vid, mem: rb.Memory, model: rb.Model, m: str) -> dict:
                 print(f"box refused some bot rulings: {res.get('errors')}", file=sys.stderr)
         counts["undone"] = undone
         counts["wall"] = write_wall(args, mem, box)
+        try:
+            score_full(vid, model, mem)
+        except Exception as exc:                                   # noqa: BLE001
+            print(f"large-picture notes skipped: {exc}")           # never costs him the wall
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     return counts
@@ -550,6 +661,8 @@ def main() -> None:
     ap.add_argument("cmd", nargs="?", default="run", choices=["run", "report", "status"])
     ap.add_argument("--box")
     ap.add_argument("--key")
+    ap.add_argument("--cam-box", action="append",
+                    help="another box that polls cameras, asked for full-size wall pictures (repeatable)")
     ap.add_argument("--remote", default="/opt/sparrowmap")
     ap.add_argument("--interval", type=float, default=0, help="seconds between passes; 0 = one pass")
     ap.add_argument("--device", default="cpu")

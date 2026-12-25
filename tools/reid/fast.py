@@ -193,7 +193,9 @@ def read_wall(reader) -> int:
     done, todo = _json(WALL_TEXT, {}), wall_todo()
     for p in todo:
         try:
-            done[p.stem] = lettering.blocking_word(ocrmod.read_crop(reader, p, ocrmod.SCALE, p.stem))
+            big = WALL / "full" / p.name          # up to 900 px when the camera saw it larger (12-25)
+            done[p.stem] = lettering.blocking_word(
+                ocrmod.read_crop(reader, big if big.exists() else p, ocrmod.SCALE, p.stem))
         except OSError:                  # left the wall while we were reading
             continue
     if todo:

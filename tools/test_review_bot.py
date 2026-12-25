@@ -17,10 +17,13 @@ What has to hold:
 
 from __future__ import annotations
 
+import argparse
+import io
 import json
 import os
 import shutil
 import sys
+import tarfile
 import tempfile
 from pathlib import Path
 
@@ -348,6 +351,46 @@ try:
     check("wall: an unread picture waits", not runner.wall_ready(pic, {}) and runner.wall_ready(pic, {"77": ""}))
     os.utime(pic, (1, 1))
     check("wall: but not for ever", runner.wall_ready(pic, {}) and not runner.wall_ready(SCRATCH / "78.jpg", {"78": ""}))
+    # the full-size picture: matched by sighting AND node, a dead camera box never ends the pass
+    def tar_(names):
+        b = io.BytesIO()
+        with tarfile.open(fileobj=b, mode="w") as t:
+            for nm in names:
+                ti = tarfile.TarInfo(nm); ti.size = 3; t.addfile(ti, io.BytesIO(b"big"))
+        return b.getvalue()
+    asked, real_ssh = [], runner.ssh
+
+    def ssh_(a, cmd, stdin=b"", timeout=300):
+        asked.append((a.box, stdin.decode().split()))
+        if a.box == "down":
+            raise RuntimeError("ssh failed")
+        return tar_(["5_n_a.jpg", "5_n_other.jpg", "../6_n_b.jpg"])
+    runner.ssh = ssh_
+    A_ = argparse.Namespace(box="hub", cam_box=["cam2"], key="k")
+    pen_f = {"5": {"node_id": "n_a"}, "6": {"node_id": "n_b"}, "7": {}, "8": {"node_id": "x; rm"}}
+    full_ = SCRATCH / "full"
+    ok = runner.fetch_full(A_, [5, 6, 7, 8], pen_f, full_)
+    check("full size: only the named crop of the right camera is kept",
+          ok and [f.name for f in full_.iterdir()] == ["5.jpg"], str(list(full_.iterdir())))
+    check("full size: every camera box asked, odd node ids never sent",
+          asked == [("hub", ["5_n_a.jpg", "6_n_b.jpg"]), ("cam2", ["5_n_a.jpg", "6_n_b.jpg"])], str(asked))
+    A_.cam_box = ["down"]
+    check("full size: a dead camera box = ask again later, no crash", runner.fetch_full(A_, [5], pen_f, full_) is False)
+    runner.ssh = real_ssh
+    import cv2
+    import numpy as np
+    fs_, notes_ = SCRATCH / "fs", SCRATCH / "full_scores.jsonl"
+    fs_.mkdir()
+    cv2.imwrite(str(fs_ / "7.jpg"), np.full((300, 640, 3), 90, np.uint8))
+    vid_ = type("V", (), {"classify": lambda self, im: {"_embedding": np.ones(512, np.float32) / 512 ** .5,
+                                                       "scores": {}, "conf": .5, "margin": .1}})()
+    mod_ = type("M", (), {"p": lambda self, x: .25})()
+    mem_ = type("R", (), {"get": lambda self, i: {"head": .8, "p": .9}})()
+    first = runner.score_full(vid_, mod_, mem_, fs_, notes_)
+    again = runner.score_full(vid_, mod_, mem_, fs_, notes_)
+    note = json.loads(notes_.read_text(encoding="utf-8"))
+    check("large-picture notes: written once per card, with both scores",
+          (first, again, note["sid"], note["px"], note["p"], note["p_200"]) == (1, 0, 7, 640, .25, .9), str(note)[:200])
     sys.path.insert(0, str(Path(__file__).resolve().parent / "reid"))
     st = SCRATCH / "botstate"
     st.mkdir()
