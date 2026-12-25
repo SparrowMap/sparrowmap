@@ -167,8 +167,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **config.example.h** (32 lines): Copy to config.h in this folder and fill in. config.h is gitignored:
 
 ### ./
-- **fullhold.py** (132 lines): The full-size vehicle crops of public traffic cameras, held until a human decides.
-  _file 42, available 46, put 51, get 65, drop 72, held 79, settle 93, usage 115
+- **fullhold.py** (136 lines): The full-size vehicle crops of public traffic cameras, held until a human decides.
+  _file 46, available 50, put 55, get 69, drop 76, held 83, settle 97, usage 119
 - **geocode.py** (168 lines): Place search for the destination box, proxied so no visitor talks to a
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
@@ -562,8 +562,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 25
 - **export.py** (82 lines): ON THE BOX: dump every published police/gov sighting + its crop for the desktop.
   main 39
-- **fast.py** (261 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
-  log 64, ssh 68, scp 74, game_running 79, lock 85, one_pass 110, wall_todo 173, _json 180, read_wall 187, main 208
+- **fast.py** (263 lines): Read the markings off a sighting the minute it is confirmed, not the next night.
+  log 64, ssh 68, scp 74, game_running 79, lock 85, one_pass 110, wall_todo 173, _json 180, read_wall 187, main 210
 - **lettering.py** (49 lines): Does the lettering on a vehicle say it is NOT police? Used for the Police wall (tools/review_bot.py).
   _like 27, blocking_word 32
 - **link.py** (739 lines): Decide which published patrol-car sightings are POSSIBLY the same vehicle.
@@ -596,8 +596,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (615 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 80, ssh 88, read_box 97, fetch_crops 118, note_files 133, acts_on 157, standing_send 162, auto_reject 184, auto_ruling 190, auto_note 195, auto_batches 208, auto_summary 223, undo_auto 230, send_box 257, wall_words 273, wall_picks 280, lead_waits 291, wall_ready 319, write_wall 327, his_game_running 350, one_pass 358, daily_backup 505, copy 518, report 530, main 548
+- **review_bot.py** (728 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 81, ssh 89, read_box 98, fetch_crops 124, fetch_full 139, note_files 175, acts_on 199, standing_send 204, auto_reject 226, auto_ruling 232, auto_note 237, auto_batches 250, auto_summary 265, undo_auto 272, send_box 299, wall_words 316, wall_picks 323, lead_waits 334, wall_ready 362, picture_px 373, score_full 386, write_wall 423, his_game_running 457, one_pass 465, daily_backup 616, copy 629, report 641, main 659
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -698,8 +698,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
   ok 14, clone 15, seal 18, trial 25, establish 31, main 42
-- **test_review_bot.py** (386 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
-  check 44, unit 53, near 58, fresh 71, card 152, row 292
+- **test_review_bot.py** (429 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+  check 47, unit 56, near 61, fresh 74, card 155, row 295, tar_ 355, ssh_ 363
 - **test_rv_gate.py** (79 lines): The review gate's helpers must all exist.
   inline_script 39, main 46
 - **test_security_not_police.py** (101 lines): A marked PRIVATE SECURITY vehicle must never publish as police.
