@@ -29,7 +29,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (336 code files; 0 without a purpose line)
+## Files (340 code files; 0 without a purpose line)
 
 
 ### ./
@@ -61,8 +61,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _looks_private_security 126, _squash 145, classify 151, patrol_score 471
 - **core.py** (312 lines): SparrowMap - shared paths, config and small helpers.
   load_config 224, save_config 234, now 247, is_operator_addr 251, haversine_m 288, bearing_deg 299, angle_diff 309
-- **db.py** (2407 lines): SparrowMap - storage.
-  _migrate 465, connect 478, init 570, guard_bindable 647, set_setup_stage 716, class NotTaggable 767, tag_sighting 771, clear_tags 826, tagged_group 909, remove_node 944, node_removal 984, search_plate 1003, all_sightings 1103, wal_mb 1162, track_for 1202, wants_fullres 1220, mark_fullres 1276, signal_token 1308, revoke_signal_token 1323, signal_matches 1370, nodes 1443, beat_window 1569, merge_window_row 1689, unreview_sighting 1750, add_report 1865, reports_for 1885, retracted_with_photo 1938, resolve_reports 1971, record_call 1994, call_for 2014, unseen_feedback 2028, review_token_by_hash 2048, revoke_review_token 2061, add_driver_report 2087, vote_driver_report 2161, list_review_tokens 2190, set_superseded 2215, set_snap_held 2237, snap_referenced_elsewhere 2278, review_stats 2364
+- **db.py** (2423 lines): SparrowMap - storage.
+  _migrate 465, close_thread 534, insert_sighting 598, upsert_node 662, heartbeat 742, class NotTaggable 767, set_markings 807, pending_areas 856, heartbeat_many 921, restore_node 968, audit 991, search_markings 1029, recent_sightings 1120, public_by_ids 1169, checkpoint_wal 1186, sighting 1225, wants_fullres_among 1264, add_signal_token 1314, list_signal_tokens 1332, add_signal_obs 1348, _build_nodes 1438, node 1535, stats 1597, bump_detections 1748, review_sighting 1783, open_report_counts 1893, public_decision_counts 1910, clear_snap 1969, add_review_token 1999, confirmed_calls 2018, add_feedback 2037, ack_feedback 2053, touch_review_token 2071, gov_heat 2086, active_driver_reports 2169, prune_driver_reports 2200, set_sighting_desc 2213, set_publish_span 2245, held_photos 2270, promote_sighting 2311
 
 ### deploy/
 - **cameras-box-setup.sh** (102 lines): Provision the PUBLIC-CAMERA POLLER box from nothing. Ubuntu 24.04, run as root.
@@ -174,8 +174,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6302 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 75, _surveillance_cameras 89, _cameras_confirmed 114, _haversine_m 122, _radar_dots 163, _live_points 240, _tile_prune 277, class Feed 545, __init__ 548, subscribe 552, publish 563, _alias_map 824, _resolve_hash 837, _download_url 899, _app_version 931, _cam_display_name 981, _public_rows 1018, class Handler 1041, log_message 1050, _drain_body 1107, _too_busy 1149, _send 1271, _app_exe 1415, _tile 1445, _err 1546, _newscam 1559, _body 1627, client_ip 1744, _gated 1779, _micro_ttl 1948, _route_label 1956, do_POST 2052, _do_POST_inner 3641, _beta_block 5541, _ov_reviewer 5572, _token_ok 5589, _sse 6108, _checkpointer 6166, _simulator 6193, main 6225
+- **hub.py** (6370 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 76, _surveillance_cameras 90, _cameras_confirmed 115, _haversine_m 123, _radar_dots 164, _live_points 241, _tile_prune 278, class Feed 546, __init__ 549, unsubscribe 559, publish 564, _alias_map 825, _app_release 867, _download_url 900, _plate_from_node 953, _slim_node 998, _public_rows 1019, class Handler 1055, log_message 1064, _drain_body 1121, _too_busy 1163, _send 1285, _app_exe 1429, _tile 1459, _err 1560, _wall 1608, _file 1655, _is_local 1781, _gated 1844, _micro_key_for 1950, _route_label 2021, do_POST 2117, _do_GET_inner 2121, _beta_block 5609, _ov_reviewer 5640, _token_ok 5657, _sse 6176, _checkpointer 6234, _simulator 6261, main 6293
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
@@ -227,8 +227,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   Aim your camera - SparrowMap 6, say 203, mToLat 214, mToLon 215, draw 217, pointAt 243, wireShare 263, tell 270, boot 315, esc 363, openCamera 472
 - **app.html** (406 lines): Installable app (PWA): "Add to Home Screen" / "Install" turns this into a
   SparrowMap 15
-- **app.js** (3223 lines): SparrowMap - the public map.
-  label_for 40, fixMapSize 188, esc 247, serverNow 285, bucketed 299, windowCut 304, isPublic 348, pingStyle 355, filterShowsPublic 402, drawSighting 407, movingNow 458, ageTraffic 486, renderList 549, highlightSelected 666, openReport 710, snapTo 821, showBubble 861, openDetail 890, stayLabel 1062, chooseView 1156, goEverything 1298, camBoxKey 1336, loadPlaces 1456, drawSpans 1552, cameraIcon 1786, loadSurveillance 1841, loadRadar 1921, makeSensorLayer 1986, airPopup 2091, airIsPolice 2125, drawAircraft 2128, _wireAir 2160, drawSnapshot 2432, fetchJSON 2453, load 2489, applyConfiguredView 2540, loadStats 2587, refresh 2695, loadHeat 2783, toggleHeat 2826
+- **app.js** (3231 lines): SparrowMap - the public map.
+  label_for 40, fixMapSize 188, esc 247, serverNow 285, bucketed 299, windowCut 304, isPublic 348, pingStyle 355, filterShowsPublic 402, drawSighting 407, movingNow 458, ageTraffic 486, renderList 549, highlightSelected 666, openReport 710, snapTo 821, showBubble 861, openDetail 890, stayLabel 1062, chooseView 1163, goEverything 1305, camBoxKey 1343, loadPlaces 1463, drawSpans 1559, cameraIcon 1793, loadSurveillance 1848, loadRadar 1928, makeSensorLayer 1993, airPopup 2098, airIsPolice 2132, drawAircraft 2135, _wireAir 2167, drawSnapshot 2439, fetchJSON 2460, load 2496, applyConfiguredView 2547, loadStats 2594, refresh 2702, loadHeat 2790, toggleHeat 2833
 - **approved.html** (264 lines): page: SparrowMap · Approvals
   SparrowMap · Approvals 6, candidates 116, api 126, toast 137, ago 143, message 150, nsel 158, drawBar 159, tile 166, load 197, navHeight 241
 - **basemap.js** (165 lines): 🗺️ THE ONE BASEMAP for every SparrowMap page that draws a Leaflet map.
@@ -305,7 +305,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   Set up a sensor - SparrowMap 6
 - **signin.html** (481 lines): page: SparrowMap - sign in
   SparrowMap - sign in 4, say 91, parse 102, looksLikeToken 129, signInReviewer 137, addReviewerFor 190, signIn 224, loadJsQR 349, decodeWithJsQR 362, useDecoded 394, fromImage 405
-- **sitenav.js** (831 lines): The bottom bar, defined ONCE and dropped on every page.
+- **sitenav.js** (832 lines): The bottom bar, defined ONCE and dropped on every page.
 - **sparrow-app.js** (1347 lines): SparrowMap, as one program.
   APP_V 17, adoptKey 31, say 57, net 60, refreshChrome 65, listCameras 95, videoConstraints 113, camError 121, showKeyNow 222, showReviewBanner 274, showAimLink 371, lbl_label 386, ensureReviewToken 388, sendBeat 429, loadModel 491, iou 550, decode 558, drawOverlay 578, cropOf 600, redactPlateBand 643, fullTx 715, holdFull 729, fullGet 743, fullDel 750, fullRows 756, syncHeld 809, maybeUpdate 866, submit 878, checkAim 916, showAimNag 930, answerNow 989, reap 1007, loop 1016, platformBucket 1073, stage 1080, stop 1138, batteryWatch 1160, loadQR 1199, showRemoved 1248, nodeCall 1257
 - **sparrowsend-air.js** (104 lines): Sparrow Send - routing-tag derivation for the internet air relay.
@@ -324,6 +324,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   Transparency - SparrowMap 6
 - **transparency.js** (194 lines): The transparency panel: live policy and counters.
 - **updates.js** (172 lines): What changed, shown once, to the people it applies to.
+- **wall.html** (195 lines): City walls (/wall, /wall/<state>/<city or county>): live public traffic cameras + approved sightings of one place. Filled in by wall.py.
+  el 86, counts 88, find 91, row 95, plain 99, search 109, camUrl 123, pump 124, done 128, ask 133, round 134, show 140, shut 148, tile 154, camera 160, sighting 162, place 168
 
 ### ./
 - **publish_stats.py** (115 lines): Push the public counters from the home hub to sparrowmap.com.
@@ -529,8 +531,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 38
 - **police_fetch.py** (94 lines): Fetch amenity=police from OpenStreetMap into data/police_stations.json.
   fetch 37, main 65
-- **preflight.py** (330 lines): Pre-deploy checklist that RUNS, so it cannot be forgotten.
-  say 74, changed_files 81, check_versions 89, check_syntax 115, check_python 190, check_personal_data 241, check_drift 258, main 307
+- **preflight.py** (332 lines): Pre-deploy checklist that RUNS, so it cannot be forgotten.
+  say 74, changed_files 81, check_versions 89, check_syntax 117, check_python 192, check_personal_data 243, check_drift 260, main 309
 - **preview.py** (54 lines): Serve public/ locally so a page can be looked at before it is published.
   class Handler 26, end_headers 27, log_message 32, main 36
 - **probe_camera.py** (163 lines): Deep-probe one camera: what is it, and will it give us a frame?
@@ -713,10 +715,14 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 34, trickle 57
 - **test_stream.py** (166 lines): Will this camera work with SparrowMap? Ask before installing anything.
   redact 61, probe 77, main 143
+- **test_wall.py** (68 lines): The city walls: a point lands in the right city, only approved sightings show, and a camera page never leaks more than the map.
+  check 17, middle 23, jpg 61
 - **try_dashes_live.py** (152 lines): Point the dash detector at REAL camera frames and report what it does.
   grab 38, main 48
 - **upgrade_published_photos.py** (171 lines): Replace the 200px photograph on a published sighting with the real one.
   creds 52, get 58, post 64, banked 80, main 99
+- **wall_cams.py** (311 lines): Build wall/wall_cams.json: which PUBLIC traffic camera belongs to which city and county, for the /wall pages.
+  slug 59, km 64, class Near 68, __init__ 70, within 75, _post 83, better_names 91, clean 134, shapes 147, main 154, one 172, put 228, nearby 263
 - **zoom_check.py** (151 lines): Does this webcam's zoom add real detail, or just pixels? Run it in DAYLIGHT.
   grab 36, detail 52, align 60, main 101
 
@@ -737,3 +743,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   hard_conditions 52, degrade 141, ingest 187, main 207
 - **scrape_agencies.py** (303 lines): Collect patrol-vehicle photographs for every police agency in Michigan.
   agencies 84, slug 95, _fetch 99, fetch_image 104, commons_categories 120, search_images 128, save 207, scrape_one 235, main 272
+
+### ./
+- **wall.py** (336 lines): The /wall pages: every city's and county's PUBLIC traffic cameras as a grid of live stills.
+  load 41, areas_of 84, seen 103, index 132, page 148, _fetch 191, _shrink 211, _keep 228, _is_card 236, picture 248, have 253, card 298
