@@ -18,6 +18,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | detector pull loop, banking crops | detect/box_puller.py `pull`, `main`; detect/bank.py |
 | vehicle class model (CLIP + head) | classify.py, detect/classify_worker.py, train/fit.py |
 | map page | public/index.html + public/*.js |
+| city walls (/wall, /wall/ohio/toledo) | wall.py, public/wall.html, hub.py `Handler._wall`, `_wall_sightings`; data wall/ built by tools/wall_cams.py (rerun when agencies renumber); test tools/test_wall.py |
 | Sparrow Send (E2EE messenger) | public/send.html; hub.py "/api/send/..."; send_relay.py, send_push.py |
 | officer accountability (oversight) | oversight.py, oversight_api.py; page public/ov.html |
 | camera nodes, keys, labels | nodes.py, node_key.py, node_label.py; page public/node* |

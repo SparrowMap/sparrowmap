@@ -1159,6 +1159,22 @@ def recent_sightings(since: float = 0, limit: int = 500,
     return [dict(r) for r in connect().execute(sql, args).fetchall()]
 
 
+def approved_places() -> list[tuple]:
+    """(id, lat, lon, node_id) of every row the public map shows, newest first. For the city walls (wall.py)."""
+    return [tuple(r) for r in connect().execute(
+        f"SELECT id, lat, lon, node_id FROM sightings WHERE tier = 'public' AND {_HAS_PHOTO} "
+        "ORDER BY ts DESC, id DESC").fetchall()]
+
+
+def public_by_ids(ids: list[int]) -> list[dict]:
+    """Those sightings, newest first, and only the ones STILL public: a list made a minute ago is not permission."""
+    ids = [int(i) for i in ids][:500]
+    q = ",".join("?" * len(ids))
+    return [dict(r) for r in connect().execute(
+        f"SELECT * FROM sightings WHERE id IN ({q}) AND tier = 'public' AND {_HAS_PHOTO} "
+        "ORDER BY ts DESC, id DESC", ids).fetchall()] if ids else []
+
+
 def wal_mb() -> float:
     """Size of the write-ahead log, in MB. Published by /api/health."""
     try:

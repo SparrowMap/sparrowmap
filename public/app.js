@@ -1153,6 +1153,13 @@ map.on('dragstart zoomstart', () => { _userMovedMap = true; });
 let _geoDone = false;
 let _geoDeadline = 0;
 
+// A link from a city wall: /#at=41.65,-83.54 opens the map there, with the traffic cameras drawn for this visit only.
+const _at = /^#at=(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(location.hash);
+if (_at) {
+  fittedOnce = _userMovedMap = state.showPubCams = true;
+  map.setView([+_at[1], +_at[2]], 16, { animate: false });
+}
+
 function chooseView() {
   if (_userMovedMap) return;
 
@@ -1685,7 +1692,7 @@ if (_showplaces) {
 const SHOWPUBCAMS_KEY = 'sparrow.showPubCams';
 try {
   const saved = localStorage.getItem(SHOWPUBCAMS_KEY);
-  if (saved !== null) state.showPubCams = saved === '1';
+  if (saved !== null && !_at) state.showPubCams = saved === '1';
 } catch (err) { /* the default stands */ }
 const _showpubcams = $('#showpubcams');
 if (_showpubcams) {
@@ -2851,6 +2858,7 @@ function toggleHeat() {
  * (localStorage), dismissible, and built with DOM calls so it survives the CSP.
  */
 function showIntro() {
+  if (_at) return;   // sent here from a city wall to see one camera: show it, the invitation can wait
   try { if (localStorage.getItem('sparrow.introSeen')) return; } catch (e) { return; }
   const ov = document.createElement('div');
   Object.assign(ov.style, { position: 'fixed', inset: '0', zIndex: '3000',

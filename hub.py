@@ -44,6 +44,7 @@ import send_relay
 import send_push
 import air_relay
 import snapshot
+import wall
 from core import CONFIG, DATA, PUBLIC, SNAPS, is_operator_addr, now
 
 # --------------------------------------------------------------------------
@@ -1034,6 +1035,19 @@ def _public_rows(rows: list[dict]) -> list[dict]:
             for r in rows]
 
 
+def _wall_sightings(ids: list[int]) -> list[dict]:
+    """Approved sightings for a city wall: the map's own public rows, cut down to what the tile shows. A public traffic
+    camera is named, as in /api/sighting/<id>; a volunteer's camera never is."""
+    out = []
+    for r in db.public_by_ids(ids):
+        nd = db.node(r.get("node_id") or "") or {}
+        pub = nd.get("kind") == "public_cam"
+        a = _public_rows([r])[0]
+        out.append({k: a.get(k) for k in ("id", "ts", "lat", "lon", "vclass", "snap")}
+                   | {"cam": _cam_display_name(nd) if pub else None})
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Request handler
 # ---------------------------------------------------------------------------
@@ -1586,6 +1600,57 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "public, max-age=15")
         self.end_headers()
         self.wfile.write(hit[1])
+
+    # Pictures come from the agencies' servers, so a slow agency must not eat the hub's permits (MAX_REQUESTS).
+    _WALL_WAIT = threading.Semaphore(60)
+    _WALL_LIVE: tuple = (0.0, {})
+
+    def _wall(self, p: str) -> None:
+        d = wall.load(bool(CONFIG.get("wall_all_sources")))
+        if p.startswith(("/wallcam/", "/wallcard/")):
+            if not Handler._WALL_WAIT.acquire(blocking=False):
+                return self._err(503, "busy")
+            try:
+                if p.startswith("/wallcam/"):
+                    big = parse_qs(urlparse(self.path).query).get("big") == ["1"]
+                    pic, keep = wall.picture(unquote(p[9:]).removesuffix(".jpg"), d, big), 15
+                else:
+                    pic, keep = wall.card(p[10:].removesuffix(".jpg"), d), 900
+            finally:
+                Handler._WALL_WAIT.release()
+            if not pic:
+                return self._err(404, "no picture")
+            return self._send(200, pic, "image/jpeg", {"Cache-Control": f"public, max-age={keep}"})
+
+        by = wall.seen(d, db.approved_places)
+        if p == "/api/wall/places":
+            return self._send(200, wall.index(d, by), extra={"Cache-Control": "public, max-age=300"})
+        if p.startswith("/api/wall/seen/"):
+            try:
+                skip = max(0, int(parse_qs(urlparse(self.path).query).get("skip", ["0"])[0]))
+            except ValueError:
+                return self._err(400, "bad skip")
+            ids = (by.get(p[15:]) or [])[skip:skip + wall.SHOW]
+            return self._send(200, json.dumps(_wall_sightings(ids)).encode(), extra={"Cache-Control": "public, max-age=60"})
+        if not (p == "/wall" or p.startswith("/wall/")):
+            return self._err(404, "not found")
+        t, live = Handler._WALL_LIVE
+        if time.time() - t > 30:
+            live = {n["id"]: (n.get("lat"), n.get("lon"),
+                              (n.get("last_beat") or 0) > now() - db.beat_window("public_cam"))
+                    for n in db.nodes() if n.get("kind") == "public_cam"}
+            Handler._WALL_LIVE = (time.time(), live)
+        # The preview card needs a full address. Only a plain host name is echoed back; our own is always https.
+        host = self.headers.get("Host") or ""
+        base = f"http://{host}" if re.fullmatch(r"[A-Za-z0-9.-]{1,80}:\d{2,5}", host) else wall.SITE
+        body = wall.page(p, d, by, live, base, _wall_sightings)
+        if body is None:
+            self.send_response(302)
+            self.send_header("Location", "/wall")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
+        self._send(200, body.replace(b"<script>", b"<script nonce=\"@@NONCE@@\">"), "text/html; charset=utf-8",
+                   {"Cache-Control": "public, max-age=60"})
 
     def _file(self, path: Path) -> None:
         if not path.is_file():
@@ -2323,6 +2388,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._file(PUBLIC / "news.html")
             if p.startswith("/newscam/"):
                 return self._newscam(p[9:])
+            # CITY WALLS (12-30): every city's and county's public cameras and approved sightings. See wall.py.
+            if p == "/wall" or p.startswith(("/wall/", "/wallcam/", "/wallcard/", "/api/wall/")):
+                return self._wall(p)
 
             # --- reviewer app (token-gated; separate from operator /review) ---
             if p == "/drive":

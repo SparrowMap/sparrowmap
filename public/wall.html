@@ -1,0 +1,195 @@
+<!doctype html>
+<!-- City walls (/wall, /wall/<state>/<city or county>): live public traffic cameras + approved sightings of one place. Filled in by wall.py. -->
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!--HEAD-->
+<meta name="theme-color" content="#0a0d12">
+<link rel="icon" href="/static/favicon.ico" sizes="any">
+<style>
+  :root{--bg:#0a0d12;--bg2:#111621;--line:#1e2634;--ink:#e6ecf5;--dim:#94a1b5;--police:#ff3b47;--cam:#3ddc97;--blue:#2b86e0}
+  *{box-sizing:border-box}[hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  a{color:inherit}button{font:inherit;color:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+  main{max-width:1500px;margin:0 auto;padding:14px 12px 40px}
+  .top{display:flex;align-items:center;gap:9px;font-weight:650;margin-bottom:14px}
+  .top img{width:28px;height:28px}.top a{text-decoration:none;display:flex;align-items:center;gap:9px}
+  .top .all{margin-left:auto;font-size:15px;font-weight:500;color:var(--dim);text-decoration:underline;padding:8px 0}
+  h1{font-size:clamp(28px,7.5vw,48px);line-height:1.08;margin:0 0 4px;letter-spacing:-.015em;text-wrap:balance}
+  h2{font-size:20px;margin:30px 0 4px}
+  p{margin:0 0 10px}.dim{color:var(--dim)}.sm{font-size:14px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 14px}
+  .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:9px;background:var(--bg2);text-decoration:none;font-size:15px}
+  .btn.go{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  @media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}main{padding:18px 20px 50px}}
+  .tile{position:relative;display:block;width:100%;aspect-ratio:4/3;padding:0;border:0;border-radius:5px;overflow:hidden;background:var(--bg2);text-align:left}
+  .tile img{width:100%;height:100%;object-fit:cover;display:block}
+  .tile span{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 6px;font-size:13px;line-height:1.25;color:#fff;background:linear-gradient(transparent,rgba(4,7,12,.88));overflow-wrap:anywhere}
+  .tile small{display:block;color:#c3cedd;font-size:12px}
+  .tile.off{order:1;opacity:.55}.tile.off::before{content:"No picture right now";position:absolute;inset:0 0 40px;display:grid;place-items:center;font-size:13px;color:var(--dim)}
+  .join{margin:28px 0 0;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+  .join b{display:block;font-size:18px;margin-bottom:3px}
+  #q{width:100%;min-height:52px;font:inherit;font-size:18px;color:var(--ink);background:var(--bg2);border:1px solid #33405a;border-radius:10px;padding:0 15px}
+  #q::placeholder{color:var(--dim)}
+  ul{list-style:none;margin:6px 0 0;padding:0}
+  .list li a{display:flex;gap:10px;align-items:baseline;padding:11px 4px;border-bottom:1px solid var(--line);text-decoration:none}
+  .list li i{margin-left:auto;font-style:normal;color:var(--dim);font-size:14px;text-align:right;white-space:nowrap}
+  @media(min-width:900px){details .list{columns:2;column-gap:36px}.list li{break-inside:avoid}}
+  summary{display:flex;gap:10px;padding:13px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-weight:600}
+  summary i{margin-left:auto;font-style:normal;font-weight:400;color:var(--dim);font-size:14px}
+  dialog{width:min(1100px,100vw);max-width:none;max-height:100dvh;margin:auto;padding:0;border:0;border-radius:10px;background:var(--bg2);color:var(--ink)}
+  dialog::backdrop{background:rgba(3,5,9,.88)}
+  dialog img{display:block;width:100%;max-height:68dvh;min-height:200px;object-fit:contain;background:#000}
+  dialog .txt{padding:12px 14px 14px}dialog b{font-size:18px;overflow-wrap:anywhere}dialog .bar{margin:10px 0 0}
+  footer{margin-top:30px;color:var(--dim);font-size:13px}
+</style></head>
+<body><main>
+  <div class="top"><a href="/"><img src="/static/mark.png" alt="">SparrowMap</a><a class="all" id="all" href="/wall" hidden>Find another city</a></div>
+  <section id="find" hidden>
+    <h1>Your city's live camera wall</h1>
+    <p class="dim">Public traffic cameras and approved sightings, by city and county.</p>
+    <input id="q" type="search" placeholder="City, county or state" aria-label="Search for a city, county or state" autocomplete="off" enterkeyhint="search">
+    <p class="dim sm" id="msg" role="status" style="margin-top:8px">Loading the list</p>
+    <ul class="list" id="hits"></ul>
+    <div id="states"></div>
+  </section>
+  <section id="place" hidden>
+    <h1 id="name"></h1>
+    <p class="dim" id="sum"></p>
+    <div class="bar">
+      <button class="btn go" id="share">Share this wall</button>
+      <a class="btn" id="jump" href="#sightings" hidden></a>
+    </div>
+    <div class="grid" id="cams"></div>
+    <div id="nearbox" hidden><h2 id="nearh"></h2><div class="grid" id="near"></div></div>
+    <div id="sightings" hidden>
+      <h2 id="seenh"></h2>
+      <p class="dim sm">From volunteers' cameras and public traffic cameras. A sighting only appears here, and on the map, after it has been reviewed and approved.</p>
+      <div class="grid" id="seen"></div>
+      <div class="bar"><button class="btn" id="more" hidden>Show more</button></div>
+    </div>
+    <div class="join"><b id="joinh"></b><p class="dim">An old phone in a window can be a camera for your street. You can stop any time.</p>
+      <div class="bar" style="margin-bottom:0"><a class="btn go" href="/app">Add a camera</a><a class="btn" href="/about">How it works</a></div></div>
+    <div id="linkbox" hidden><h2 id="linkh"></h2><ul class="list" id="links"></ul></div>
+  </section>
+  <footer><span id="credit"></span>Places: US Census Bureau; GeoNames (CC BY 4.0).</footer>
+</main>
+<dialog id="big" aria-labelledby="bname"><img id="bpic" alt="">
+  <div class="txt"><b id="bname"></b><div class="dim sm" id="binfo"></div>
+    <div class="bar"><button class="btn" id="prev">Previous</button><button class="btn" id="next">Next</button><a class="btn" id="bmap">See on the map</a><button class="btn go" id="close">Close</button></div></div>
+</dialog>
+<script>
+(function(){
+  "use strict";
+  var D = /*DATA*/null, $ = function(id){ return document.getElementById(id); };
+  function el(tag, text, cls){ var e = document.createElement(tag); if(text) e.textContent = text; if(cls) e.className = cls; return e; }
+  function n(x, w){ return Number(x).toLocaleString("en-US") + " " + w + (x === 1 ? "" : "s"); }
+  function counts(c, s){ return [c ? n(c, "camera") : "", s ? n(s, "sighting") : ""].filter(Boolean).join(", ") || "cameras nearby"; }
+
+  // ---- /wall: search and list ----
+  function find(){
+    $("find").hidden = false;
+    fetch("/api/wall/places").then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(states){
+      var all = [], cams = 0;
+      function row(st, sname, p, withState){
+        var li = el("li"), a = el("a"); a.href = "/wall/" + st + "/" + p[0];
+        a.append(el("span", p[1] + (withState && sname !== p[1] ? ", " + sname : "")), el("i", counts(p[3], p[4]))); li.append(a); return li;
+      }
+      function plain(s){ return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f.']/g, "").replace(/[-,\s]+/g, " ").trim(); }
+      states.forEach(function(s){
+        var box = el("details"), sum = el("summary", s[1]), ul = el("ul", "", "list");
+        s[2].forEach(function(p){ all.push([plain(p[1]), plain(p[1] + " " + s[1]), s, p]); });
+        sum.append(el("i", s[2].length === 1 ? "1 place" : s[2].length + " places")); box.append(sum, ul);
+        box.addEventListener("toggle", function(){ if(box.open && !ul.firstChild) s[2].forEach(function(p){ ul.append(row(s[0], s[1], p)); }); });
+        $("states").append(box);
+        if(D.state === s[0]){ box.open = true; setTimeout(function(){ box.scrollIntoView(); }, 50); }
+      });
+      $("msg").textContent = n(all.length, "place") + " so far. Search, or open a state.";
+      function search(){
+        var q = plain($("q").value), hits = $("hits"); hits.textContent = ""; $("states").hidden = !!q;
+        if(!q){ $("msg").textContent = n(all.length, "place") + " so far. Search, or open a state."; return; }
+        var got = all.filter(function(x){ return x[1].indexOf(q) === 0 || x[1].indexOf(" " + q) > 0; });
+        got.sort(function(a, b){ return (b[0] === q) - (a[0] === q) || (b[0].indexOf(q) === 0) - (a[0].indexOf(q) === 0) || (b[3][3] + b[3][4]) - (a[3][3] + a[3][4]) || b[3][5] - a[3][5]; });
+        got.slice(0, 40).forEach(function(x){ hits.append(row(x[2][0], x[2][1], x[3], true)); });
+        $("msg").textContent = got.length ? n(got.length, "match").replace("matchs", "matches") + (got.length > 40 ? ", the first 40 shown" : "") : "Nothing there yet. Try the county, or a bigger town close by.";
+      }
+      $("q").addEventListener("input", search); if($("q").value) search();
+    }).catch(function(){ $("msg").textContent = "The list did not load. Please reload the page."; });
+  }
+
+  // ---- pictures: only what is on screen, six at a time, a new one every 20 s ----
+  var EVERY = 20000, queue = [], busy = 0, seenNow = new Set(), shown = [], at = -1, back = false;
+  function camUrl(id, big){ return "/wallcam/" + encodeURIComponent(id) + ".jpg?t=" + Math.floor(Date.now() / EVERY) + (big ? "&big=1" : ""); }
+  function pump(){
+    while(busy < 6 && queue.length){ (function(t){
+      if(!seenNow.has(t) || document.hidden){ t._q = false; return; }
+      busy++; var im = new Image(); im.alt = "";
+      function done(ok){ busy--; t._q = false; t._t = Date.now(); if(ok){ var o = t.querySelector("img"); if(o) o.replaceWith(im); else t.prepend(im); t.classList.remove("off"); }
+        else if(!t.querySelector("img")) t.classList.add("off"); pump(); }
+      im.onload = function(){ done(true); }; im.onerror = function(){ done(false); }; im.src = camUrl(t._id);
+    })(queue.shift()); }
+  }
+  function ask(t){ if(!t._q && Date.now() - (t._t || 0) > (t.classList.contains("off") ? 60000 : EVERY - 1000)){ t._q = true; queue.push(t); } }
+  function round(){ if(document.hidden) return; seenNow.forEach(ask); pump(); }
+  var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting) seenNow.add(e.target); else seenNow.delete(e.target); }); round(); }, {rootMargin: "150px"});
+  setInterval(function(){ round(); if($("big").open && !document.hidden && shown[at].id) show(at, true); }, 5000);
+  document.addEventListener("visibilitychange", round);
+
+  // ---- one picture, big ----
+  function show(i, again){
+    at = (i + shown.length) % shown.length; var x = shown[at], src = x.id ? camUrl(x.id, true) : x.src;
+    if(!again){ $("bpic").removeAttribute("src"); if(x.id && x.tile.querySelector("img")) $("bpic").src = x.tile.querySelector("img").src; }
+    if(x._src !== src || !again){ x._src = src; var im = new Image(); im.onload = function(){ if(shown[at] === x) $("bpic").src = src; }; im.src = src; }
+    $("bpic").alt = $("bname").textContent = x.name; $("binfo").textContent = x.info;
+    $("bmap").hidden = x.lat == null; $("bmap").href = "/#at=" + x.lat + "," + x.lon;
+    if(!$("big").open){ $("big").showModal(); history.pushState({big: 1}, ""); back = true; }
+  }
+  function shut(){ if($("big").open) $("big").close(); }
+  $("big").addEventListener("close", function(){ if(back){ back = false; history.back(); } });
+  addEventListener("popstate", function(){ if(back){ back = false; shut(); } });
+  $("close").onclick = shut; $("prev").onclick = function(){ show(at - 1); }; $("next").onclick = function(){ show(at + 1); };
+  $("big").onclick = function(e){ if(e.target === this) shut(); };
+  addEventListener("keydown", function(e){ if($("big").open && /^Arrow(Left|Right)$/.test(e.key)) show(at + (e.key === "ArrowLeft" ? -1 : 1)); });
+  function tile(x, box){
+    var b = el("button", "", "tile"), s = el("span", x.name); if(x.sub) s.append(el("small", x.sub));
+    b.type = "button"; b.append(s); x.tile = b; shown.push(x); b.onclick = function(){ show(shown.indexOf(x)); }; $(box).append(b); return b;
+  }
+
+  // ---- /wall/<state>/<place> ----
+  function camera(box){ return function(c){ var t = tile({id: c[0], name: c[1], info: c[2] + ". Live traffic camera, new picture about every 20 seconds when the agency has one.", lat: c[3], lon: c[4]}, box); t._id = c[0]; io.observe(t); }; }
+  var LABEL = {police: "Police vehicle"};
+  function sighting(s){
+    var when = new Date(s.ts * 1000), name = LABEL[s.vclass] || String(s.vclass || "vehicle").replace(/^./, function(c){ return c.toUpperCase(); }),
+        t = tile({src: "/snap/" + encodeURIComponent(s.snap), name: name, sub: when.toLocaleDateString([], {month: "short", day: "numeric"}) + ", " + when.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}),
+          info: when.toLocaleString([], {dateStyle: "medium", timeStyle: "short"}) + " your time. " + (s.cam ? "Public traffic camera: " + s.cam : "Volunteer's camera") + ". Reviewed and approved.", lat: s.lat, lon: s.lon}, "seen"), im = new Image();
+    im.loading = "lazy"; im.alt = ""; im.onerror = function(){ im.remove(); t.classList.add("off"); }; t.prepend(im); im.src = "/snap/" + encodeURIComponent(s.snap);
+  }
+  function place(){
+    var full = D.name + (D.state !== D.name ? ", " + D.state : ""), got = D.seen.length;
+    $("place").hidden = $("all").hidden = false; $("name").textContent = full;
+    $("sum").textContent = D.cams.length ? n(D.cams.length, "live public traffic camera") + ". Tap one to see it big." : D.near.length ? "No public traffic cameras inside " + D.name + " yet. These are the closest ones." : "No public traffic cameras here yet. These are the approved sightings.";
+    D.cams.forEach(camera("cams"));
+    if(D.near.length){ $("nearbox").hidden = false; $("nearh").textContent = "Cameras close to " + D.name; D.near.forEach(camera("near")); }
+    if(got){
+      $("sightings").hidden = false; $("seenh").textContent = n(D.total, "approved sighting") + " in " + D.name;
+      if(D.cams.length || D.near.length){ $("jump").hidden = false; $("jump").textContent = n(D.total, "sighting"); }
+      D.seen.forEach(sighting); $("more").hidden = got >= D.total;
+      $("more").onclick = function(){ var b = this; b.disabled = true;
+        fetch("/api/wall/seen/" + D.key + "?skip=" + got).then(function(r){ if(!r.ok) throw 0; return r.json(); }).then(function(a){ a.forEach(sighting); got += a.length; b.disabled = false; b.hidden = !a.length || got >= D.total; }).catch(function(){ b.disabled = false; }); };
+    }
+    $("joinh").textContent = "Help cover " + D.name;
+    if(D.links.length){ $("linkbox").hidden = false; $("linkh").textContent = D.kind === "city" ? "The whole county" : "Cities in " + D.name;
+      D.links.forEach(function(l){ var li = el("li"), a = el("a"); a.href = "/wall/" + l[0]; a.append(el("span", l[1]), el("i", counts(l[2], 0))); li.append(a); $("links").append(li); }); }
+    var ag = []; D.cams.concat(D.near).forEach(function(c){ if(ag.indexOf(c[2]) < 0) ag.push(c[2]); });
+    if(ag.length) $("credit").textContent = "Traffic camera pictures: " + ag.join(", ") + ". ";
+    $("share").onclick = function(){ var b = this, url = location.origin + "/wall/" + D.key;
+      if(navigator.share) return navigator.share({title: full + ": live camera wall", url: url}).catch(function(){});
+      if(navigator.clipboard) navigator.clipboard.writeText(url).then(function(){ b.textContent = "Link copied"; setTimeout(function(){ b.textContent = "Share this wall"; }, 2000); });
+      else prompt("Copy this link", url); };
+  }
+  if(D && D.key) place(); else { D = D || {}; find(); }
+})();
+</script>
+<script src="/static/sitenav.js?v=40"></script>
+</body></html>

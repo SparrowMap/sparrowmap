@@ -105,7 +105,9 @@ def check_versions(changed: list[str]) -> None:
             continue
         for html, ver in refs[base]:
             # Did the HTML that references it also change?
-            if str(html.relative_to(ROOT)).replace("\\", "/") in changed:
+            # support.html is generated and git-ignored: the pin that ships is the one in its generator.
+            src = "tools/support_page.py" if html.name == "support.html" else str(html.relative_to(ROOT)).replace("\\", "/")
+            if src in changed:
                 say("ok", f"{base} changed and {html.name} ?v={ver} was bumped")
             else:
                 say("FAIL", f"{base} changed but {html.name} still pins ?v={ver} "
