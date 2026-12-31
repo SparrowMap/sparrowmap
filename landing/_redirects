@@ -50,3 +50,8 @@
 # Same destination and status either way, so the two cannot disagree.
 /send    https://map.sparrowmap.com/send    302
 /send/*  https://map.sparrowmap.com/send    302
+
+# City and county camera walls (12-31). Live through the same zone Redirect Rule set
+# as /send (see above), which also keeps the place: /wall/ohio/toledo goes to that page.
+/wall    https://map.sparrowmap.com/wall    302
+/wall/*  https://map.sparrowmap.com/wall/:splat  302
