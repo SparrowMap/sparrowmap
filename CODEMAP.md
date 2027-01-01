@@ -32,7 +32,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (357 code files; 0 without a purpose line)
+## Files (358 code files; 0 without a purpose line)
 
 
 ### ./
@@ -64,8 +64,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _looks_private_security 126, _squash 145, classify 151, patrol_score 471
 - **core.py** (312 lines): SparrowMap - shared paths, config and small helpers.
   load_config 224, save_config 234, now 247, is_operator_addr 251, haversine_m 288, bearing_deg 299, angle_diff 309
-- **db.py** (2479 lines): SparrowMap - storage.
-  _migrate 469, close_thread 546, insert_sighting 610, upsert_node 674, heartbeat 754, class NotTaggable 779, set_markings 819, pending_areas 868, heartbeat_many 933, node_removal 996, bot_final 1014, search_plate 1034, all_sightings 1134, approved_places 1193, wal_mb 1209, track_for 1249, wants_fullres 1267, police_since 1336, add_signal_token 1365, list_signal_tokens 1383, add_signal_obs 1399, _build_nodes 1489, node 1586, stats 1648, bump_detections 1799, add_report 1932, reports_for 1952, retracted_with_photo 2005, resolve_reports 2038, record_call 2061, call_for 2081, unseen_feedback 2095, review_token_by_hash 2115, gov_heat 2137, active_driver_reports 2220, prune_driver_reports 2251, set_sighting_desc 2264, set_publish_span 2296, held_photos 2321, promote_sighting 2362
+- **db.py** (2481 lines): SparrowMap - storage.
+  _migrate 469, close_thread 546, insert_sighting 610, upsert_node 674, heartbeat 754, class NotTaggable 779, set_markings 819, pending_areas 868, heartbeat_many 933, node_removal 996, bot_final 1014, search_plate 1034, all_sightings 1134, approved_places 1193, wal_mb 1209, track_for 1249, wants_fullres 1267, police_since 1336, add_signal_token 1365, list_signal_tokens 1383, add_signal_obs 1399, _build_nodes 1489, node 1586, stats 1648, bump_detections 1799, add_report 1934, reports_for 1954, retracted_with_photo 2007, resolve_reports 2040, record_call 2063, call_for 2083, unseen_feedback 2097, review_token_by_hash 2117, gov_heat 2139, active_driver_reports 2222, prune_driver_reports 2253, set_sighting_desc 2266, set_publish_span 2298, held_photos 2323, promote_sighting 2364
 
 ### deploy/
 - **cameras-box-setup.sh** (102 lines): Provision the PUBLIC-CAMERA POLLER box from nothing. Ubuntu 24.04, run as root.
@@ -723,6 +723,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   check 30
 - **test_rate_per_node.py** (194 lines): Does one busy camera still lock everybody else out?
   check 82, call 88, enrol 105, sighting 119, main 125
+- **test_re_reject.py** (23 lines): Test: a sighting rejected, confirmed, then rejected again must leave the public map (scratch DB, 01-01-2027 bug).
 - **test_refusal_drain.py** (118 lines): A refusal must not desync the connection, and must never hang.
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
