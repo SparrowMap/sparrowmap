@@ -207,6 +207,10 @@ def identify(headers) -> Optional[dict]:
         # photographs of things the map has already withdrawn). The distinction
         # that still means something is who issued it.
         "created_by": rec.get("created_by") or "",
+        # Every self-service key names the camera it came from; only tools/mint_review_key.py, run
+        # on the box by hand, makes one that names none (the operator's own review wall). It gains
+        # no operator power, only the cards kept for the operator (review_api.sees_held_for_owner).
+        "hand_minted": rec["scope"] == "pool" and not nodes,
     }
 
 

@@ -24,6 +24,7 @@ from typing import Optional
 
 import db
 import privacy
+import review_api
 
 # What the camera may say. `unsure` is a real answer and deliberately does
 # nothing to the map: it is a training label about a crop nobody could call.
@@ -56,7 +57,7 @@ def _publishes(vclass: str) -> bool:
     return privacy.tier_for(vclass) == "public"
 
 
-def apply(sid: int, row: dict, label: str, undo: str = "") -> dict:
+def apply(sid: int, row: dict, label: str, undo: str = "", photo=None) -> dict:
     """Make the map agree with the human. Returns what changed, or nothing.
 
     `undo` carries what a previous call reported doing, so clearing a label
@@ -100,6 +101,17 @@ def apply(sid: int, row: dict, label: str, undo: str = "") -> dict:
             return {"did": "recorded_gov", "published": False,
                     "note": "recorded as government but not published - the "
                             "map shows police vehicles only"}
+        if tier != "public" and review_api.bot_said_no(sid, row):
+            # 🚨 THE BOT SAID NO AND THE DRIVER SAID YES: THE OPERATOR DECIDES (his ask 2027-01-01).
+            # This label used to publish at once, over the bot's rejection, and an ordinary SUV
+            # stood on the map as police. Either of them can be the one that is wrong, so nobody's
+            # answer publishes here: the card waits in the operator's own review.
+            sent = review_api.hold_for_owner(
+                sid, row, "label", "the camera's operator says police, the review bot said no",
+                photo() if callable(photo) else photo)
+            return {"did": "sent_to_review" if sent else None, "published": False,
+                    "note": "a reviewer checks this one before it goes on the map" if sent else
+                            "the picture of this one is gone, so it was not published"}
         if tier != "public":
             db.promote_sighting(sid, label, None,
                                 "confirmed as a government vehicle by the "
@@ -133,6 +145,9 @@ def apply(sid: int, row: dict, label: str, undo: str = "") -> dict:
 
 def _undo(sid: int, was: str) -> dict:
     """Reverse exactly what a previous apply() reported doing."""
+    if was == "sent_to_review":
+        review_api.unhold(sid)
+        return {"did": "undone", "undone": "taken out of review"}
     if was == "promoted":
         db.review_sighting(sid, "retracted")
         done = "taken off the map"

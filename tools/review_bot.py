@@ -342,6 +342,14 @@ def wall_picks(box: dict, get, words: dict | None = None) -> list:
     out = []
     for s, meta in box["pen"].items():
         row = get(int(s))
+        if meta.get("owner_only"):
+            # Kept for him alone: he restored it, or a driver said police where the bot had said no.
+            # It was answered before, so neither that answer nor the bot's may hide it again.
+            out.append({"id": int(s), "ts": meta.get("ts") or (row["ts"] if row else 0),
+                        "p": round(float((row["p"] if row else None) or 0), 5), "sure": False, "word": "",
+                        "held": meta["owner_only"], "camera": (row["node"] if row else meta.get("node_name")) or "",
+                        "place": meta.get("place") or ""})
+            continue
         if row is None or row["p"] is None or row["human"] is not None:
             continue
         if meta.get("reported") or row["bot"] == "not":
@@ -356,7 +364,7 @@ def wall_picks(box: dict, get, words: dict | None = None) -> list:
         out.append({"id": int(s), "ts": row["ts"], "p": round(float(row["p"]), 5),
                     "sure": row["p"] >= WALL_BAR and not word, "word": word,
                     "camera": row["node"] or "", "place": meta.get("place") or ""})
-    return sorted(out, key=lambda r: (not r["sure"], -(r["ts"] or 0) if r["sure"] else -r["p"]))
+    return sorted(out, key=lambda r: (not r.get("held"), not r["sure"], -(r["ts"] or 0) if r["sure"] else -r["p"]))
 
 
 def wall_ready(pic: Path, words: dict) -> bool:

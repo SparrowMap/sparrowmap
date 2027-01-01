@@ -3699,7 +3699,7 @@ class Handler(BaseHTTPRequestHandler):
                        "/api/rv/tokens/new", "/api/rv/tokens/revoke",
                        "/api/rv/my-token", "/api/drive/report", "/api/drive/vote",
                        "/api/rv/retracted/delete", "/api/rv/held/fix",
-                       "/api/rv/reverse", "/api/rv/feedback/ack",
+                       "/api/rv/reverse", "/api/rv/restore", "/api/rv/feedback/ack",
                        "/api/node/span", "/api/node/key",
                        "/api/ov/mint", "/api/ov/link", "/api/ov/unlink",
                        "/api/ov/status", "/api/ov/edit",
@@ -3989,7 +3989,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(403, "not your camera's sighting")
                 label = str(b.get("label") or "")
                 undo = str(b.get("undo") or "")
-                out = node_label.apply(sid, row, label, undo=undo)
+                def _photo():
+                    try:
+                        return snapshot.decode_bytes(str(b["snap_b64"])) if b.get("snap_b64") else None
+                    except Exception:
+                        return None
+                out = node_label.apply(sid, row, label, undo=undo, photo=_photo)
                 if out.get("error"):
                     return self._err(400, out["error"])
 
@@ -4058,7 +4063,8 @@ class Handler(BaseHTTPRequestHandler):
                 # looked, and leaving that one in the queue is the same wasted
                 # second look. `unsure` is deliberately not an answer, and an
                 # undo must put nothing back - it is a reversal, not a verdict.
-                if undo:
+                # And not when the answer was "ask the operator": that card IS the question.
+                if undo or out.get("did") == "sent_to_review":
                     pass
                 elif label in node_label.VALID and label != "unsure":
                     try:
@@ -5237,6 +5243,20 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(ids, list) or not ids:
                     return self._err(400, "no ids")
                 return self._json(review_api.reverse(r, ids, privacy.audit_ip(self.client_ip)))
+            if p == "/api/rv/restore":
+                # A wrong rejection goes back to the operator's own review (review_api.restore).
+                r = review_auth.identify(self.headers)
+                if not r:
+                    return self._err(401, "not signed in")
+                if not review_api.sees_held_for_owner(r):
+                    return self._err(403, "operator only")
+                b = self._body()
+                try:
+                    sid = int(b.get("id"))
+                    photo = snapshot.decode_bytes(str(b["photo"])) if b.get("photo") else None
+                except Exception:
+                    return self._err(400, "bad id or picture")
+                return self._json(review_api.restore(r, sid, photo, privacy.audit_ip(self.client_ip)))
             if p == "/api/rv/feedback/ack":
                 r = review_auth.identify(self.headers)
                 if not r:

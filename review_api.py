@@ -193,6 +193,100 @@ def bot_rejected(meta: dict) -> bool:
     return b.get("verdict") == "not" and not meta.get("reported")
 
 
+# --- cards only the operator may answer (2027-01-01) ---------------------------------------------
+# His ask: a sighting whose driving-camera label the review bot rejected goes to HIS review before it
+# can go public (an ordinary SUV reached the map that way), and a wrong rejection can be restored,
+# "through his approve, never straight public". Both are the same thing: the card goes (back) into
+# the pen marked `owner_only`, and nobody but the operator sees it or can answer it.
+
+def sees_held_for_owner(reviewer: dict) -> bool:
+    return is_operator(reviewer) or bool(reviewer.get("hand_minted"))
+
+
+def bot_said_no(sid: int, row: Optional[dict]) -> bool:
+    """Did the review bot reject this sighting, with no answer from the operator since?"""
+    meta = _pen_meta(sid)
+    if meta.get("owner_only") or bot_rejected(meta):
+        return True
+    return ((row or {}).get("decided_by") == "bot" and (row or {}).get("reviewed") == "retracted")
+
+
+def _write_meta(sid: int, meta: dict) -> None:
+    """By rename: a pen file box_puller wrote is root's, and the hub may replace it, not write in it."""
+    mp = mirror.REVIEW / f"{int(sid)}.json"
+    tmp = mp.with_name(f".{mp.name}.{secrets.token_hex(4)}.tmp")
+    tmp.write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    tmp.replace(mp)
+
+
+def hold_for_owner(sid: int, row: dict, how: str, why: str, photo: Optional[bytes] = None) -> bool:
+    """Put this sighting in front of the operator, and nobody else. Publishes nothing.
+
+    `how` = "label" (a camera operator said police, the bot had said no) or "restored". The pen's
+    own crop is kept when it is still there; otherwise `photo` is shrunk to pen size. False = there
+    is no picture to judge by, so there is nothing to ask him.
+    """
+    sid = int(sid)
+    meta = _pen_meta(sid)
+    if meta and (mirror.REVIEW / f"{sid}.jpg").exists():
+        if meta.get("owner_only"):
+            return True
+        if meta.get("bot"):
+            meta["bot_was"] = meta.pop("bot")
+    else:
+        if not photo:
+            return False
+        try:
+            crop = snapshot.subres_from_stored(photo)
+        except Exception:
+            return False
+        node = db.node(row.get("node_id") or "") or {}
+        if not mirror.review_write(sid, crop, {
+                "ts": row.get("ts"), "node_id": row.get("node_id") or "",
+                "node_name": node.get("name") or "a camera",
+                "vclass": row.get("was_vclass") or row.get("vclass"), "body": row.get("body")}):
+            return False
+        meta = dict(_pen_meta(sid), remade=True)
+    if head_rejected(meta):
+        meta["head"] = dict(meta["head"], near_miss=True)      # or the head's own filter hides it
+    meta.update(owner_only=how, bot_released=time.time(), why=why)
+    _write_meta(sid, meta)
+    db.unreview_sighting(sid)
+    return True
+
+
+def unhold(sid: int) -> None:
+    """The camera operator took the label back: the card goes back to where the bot had put it."""
+    meta = _pen_meta(sid)
+    if meta.get("owner_only") != "label":
+        return
+    if meta.get("remade"):
+        _delete_pen(sid)
+        db.review_sighting(sid, "retracted")
+        return
+    for k in ("owner_only", "bot_released"):
+        meta.pop(k, None)
+    if meta.get("bot_was"):
+        meta["bot"] = meta.pop("bot_was")
+    _write_meta(sid, meta)
+
+
+def restore(reviewer: dict, sid: int, photo: Optional[bytes], ip: str = "") -> dict:
+    """A rejection was wrong: back to the operator's own review. Never straight to the map."""
+    if not sees_held_for_owner(reviewer):
+        return {"ok": False, "error": "operator only"}
+    sid = int(sid)
+    row = db.sighting(sid)
+    if not row:
+        return {"ok": False, "error": "this sighting is no longer in the database"}
+    if row.get("tier") == "public":
+        return {"ok": False, "error": "it is already on the map"}
+    if not hold_for_owner(sid, row, "restored", "you restored this one from the rejections", photo):
+        return {"ok": False, "error": "there is no picture of it left to review"}
+    db.audit("review:restored", str(sid), actor=reviewer.get("label") or "reviewer", ip=ip)
+    return {"ok": True, "id": sid}
+
+
 def _group_root(sid: int, meta: dict, metas: dict) -> Optional[int]:
     """The card this one is a look-alike of, if the review bot grouped it and the lead card is
     still in front of a person. Otherwise None, and the card is shown on its own.
@@ -308,7 +402,10 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
         except ValueError:
             continue
     alike: dict = {}
+    held_too = sees_held_for_owner(reviewer)
     for sid, meta in metas.items():
+        if meta.get("owner_only") and not held_too:
+            continue
         # A look-alike the review bot grouped under a lead card: counted on the lead, not shown.
         root = _group_root(sid, meta, metas)
         if root is not None:
@@ -365,6 +462,7 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
             "reported": bool(meta.get("reported")),
             "report_reason": meta.get("report_reason") or "",
             "why": meta.get("why") or "",
+            "owner_only": meta.get("owner_only") or "",
             # The review bot's ruling and its reason, so the rejected pile says WHY.
             "bot": ((meta.get("bot") or {}).get("reason") or "bot") if by_bot else "",
             # People standing in the crop (sparrow_content/daily/officers.py --pen --mark): officers on foot at a
@@ -854,9 +952,11 @@ def may_touch(reviewer: dict, sid: int) -> bool:
     map, so guessing one is not a feat. A pool token is unrestricted by design.
     """
     allowed = reviewer.get("nodes")
+    meta = _pen_meta(sid)
+    if meta.get("owner_only") and not sees_held_for_owner(reviewer):
+        return False
     if allowed is None:                       # pool scope: the whole queue
         return True
-    meta = _pen_meta(sid)
     node_id = meta.get("node_id")
     if not node_id:
         row = db.sighting(sid) if hasattr(db, "sighting") else None

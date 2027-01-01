@@ -290,6 +290,50 @@ try:
     auu = {x[0] for x in db.connect().execute("SELECT action FROM audit WHERE target=?", (str(u),)).fetchall()}
     check("undo: no human label in the audit", auu == {"review:bot_reject", "review:bot_release"}, str(auu))
 
+    # ---------------------------------------------------------------- bot said no, a driver says police
+    import io as io_
+    from PIL import Image as Im_
+    import node_label
+    import review_auth
+    buf = io_.BytesIO(); Im_.new("RGB", (900, 600), (20, 40, 90)).save(buf, "JPEG"); BIG = buf.getvalue()
+    pool_ = {"label": "someone", "nodes": None, "scope": "pool", "created_by": "self", "id": 9}
+    def key_(tok):
+        return review_auth.identify({"Authorization": "Bearer " + tok})
+    wall_ = key_(review_auth.issue("the wall", "pool", [], created_by="self"))
+    self_ = key_(review_auth.issue("a camera", "pool", ["n_test"], created_by="self"))
+    check("held: his wall key is told apart from a self-service one", wall_["hand_minted"] and not self_["hand_minted"]
+          and not review_api.is_trusted(wall_))
+    def tier_(s): return db.sighting(s)["tier"]
+    def ids_(r, **k): return {i["id"] for i in review_api.queue(r, limit=999, **k)["items"]}
+    h = card(); ok_ = card()
+    box_publish.bot_one({"id": h, "verdict": "not", "p": 0.03, "rule": "under10", "reason": "x"})
+    for n_ in (1, 2):                                      # a second tap must not get through either
+        r = node_label.apply(h, db.sighting(h), "police")
+        check(f"held: a driver's police over the bot's no does not publish (tap {n_})",
+              r["did"] == "sent_to_review" and not r["published"] and tier_(h) == "private", str(r))
+    check("held: only the operator sees it", h in ids_(wall_) and h not in ids_(pool_) and h not in ids_(pool_, rejected=True))
+    check("held: nobody else can answer it", not review_api.verdict(pool_, h, "cop")["ok"] and tier_(h) == "private")
+    check("held: a card the bot did not reject publishes as before",
+          node_label.apply(ok_, db.sighting(ok_), "police")["did"] == "promoted" and tier_(ok_) == "public")
+    node_label.apply(h, db.sighting(h), "", undo="sent_to_review")
+    check("held: taking the label back puts the bot's hide back", h not in ids_(wall_) and h in ids_(wall_, rejected=True))
+    node_label.apply(h, db.sighting(h), "police")
+    (box_publish.REVIEW / f"{h}.jpg").write_bytes(BIG)
+    check("held: his approve publishes it", review_api.verdict(wall_, h, "cop")["ok"] and tier_(h) == "public")
+    g = card(); review_api.verdict(wall_, g, "not")         # a person's rejection: the card is gone
+    check("restore: refused to others", not review_api.restore(pool_, g, BIG)["ok"])
+    check("restore: nothing to look at, nothing asked", not review_api.restore(wall_, g, None)["ok"])
+    check("restore: back in his review, not on the map", review_api.restore(wall_, g, BIG)["ok"] and g in ids_(wall_)
+          and g not in ids_(pool_) and tier_(g) == "private" and not db.sighting(g)["reviewed"])
+    check("restore: the pen copy is pen size", max(Im_.open(box_publish.REVIEW / f"{g}.jpg").size) <= 200)
+    check("restore: one already on the map is left alone", not review_api.restore(wall_, h, BIG)["ok"] and tier_(h) == "public")
+    sw = card()                                            # hidden, then swept: only the row says so
+    box_publish.bot_one({"id": sw, "verdict": "not"}); review_api._delete_pen(sw); db.review_sighting(sw, "retracted")
+    db.connect().execute("UPDATE sightings SET decided_by='bot' WHERE id=?", (sw,)); db.connect().commit()
+    r = node_label.apply(sw, db.sighting(sw), "police")
+    check("held: swept and no picture = not published, and says so", r["did"] is None and not r["published"] and tier_(sw) == "private")
+    check("held: swept but the phone sent its picture = his review",
+          node_label.apply(sw, db.sighting(sw), "police", photo=lambda: BIG)["did"] == "sent_to_review" and sw in ids_(wall_))
     # ---------------------------------------------------------------- the switch, runner side
     import review_bot as runner            # tools/review_bot.py
     def row(bot, rule):
@@ -342,6 +386,10 @@ try:
     pen_["8"] = {"bot_released": True}
     got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get)]
     check("wall: likely ones first, then unsure; none answered, hid, grouped or reported", got == [8, 1, 2], str(got))
+    hp = {"5": {"owner_only": "restored"}, "3": {"owner_only": "label"}, "1": {}}
+    got = [(r["id"], r.get("held"), r["sure"]) for r in runner.wall_picks({"pen": hp}, get)]
+    check("wall: his own held cards come first, whatever was answered before",
+          sorted(got[:2]) == [(3, "label", False), (5, "restored", False)] and got[2][0] == 1, str(got))
     got = [(r["id"], r["sure"]) for r in runner.wall_picks({"pen": pen_}, get, {"8": "CHASER", "1": ""})]
     check("wall: lettering that is not police is never a police pick", got == [(1, True), (8, False), (2, False)], str(got))
     pen_["1"] = {"bot": {"verdict": "not"}}

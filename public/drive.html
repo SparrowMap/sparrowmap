@@ -1015,7 +1015,8 @@
         // this project telling its own volunteers something untrue.
         if(r&&r.error){ toast(r.error); return; }
         toast(label==='police'
-          ? (r&&r.did==='published' ? 'Published to the map' : 'Recorded, thank you')
+          ? (r&&r.published ? 'Published to the map'
+             : r&&r.did==='sent_to_review' ? 'Sent to review before it goes on the map' : 'Recorded, thank you')
           : 'Marked as ordinary — thank you');
       }).catch(function(){ toast('Could not send that — it stays in review'); });
   }
