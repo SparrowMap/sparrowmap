@@ -177,8 +177,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6422 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 77, _surveillance_cameras 91, _cameras_confirmed 116, _radar_add 155, _radar_dots 165, _live_points 242, _snap_box 527, class Feed 547, __init__ 550, unsubscribe 560, rate_ok 761, _alias_map 829, _app_release 871, _app_version 936, _plate_from_node 957, _slim_node 1002, _wall_sightings 1042, class Handler 1059, log_message 1068, _drain_body 1125, _cache_control 1202, do_HEAD 1413, _app_exe 1435, _json 1559, _newscam 1579, _wall 1614, _body 1698, _is_local 1793, client_ip 1821, _micro_key_for 1962, _route_label 2033, do_GET 2049, _do_GET_inner 2133, _beta_block 5660, _board_decides 5684, _token_ok 5708, _sse 6227, _janitor 6260, _simulator 6313, main 6345
+- **hub.py** (6455 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 77, _surveillance_cameras 91, _cameras_confirmed 116, _radar_add 155, _radar_dots 165, _live_points 242, _snap_box 527, class Feed 547, __init__ 550, unsubscribe 560, rate_ok 761, _resolve_hash 842, _app_release 871, _app_version 936, _cam_display_name 986, _slim_node 1002, _wall_sightings 1042, class Handler 1059, handle_one_request 1111, _too_busy 1167, _cache_control 1202, do_HEAD 1413, _basemap 1465, _tile 1495, _err 1596, _wall 1644, _body 1728, _raw_body 1738, client_ip 1851, _micro_key_for 1992, _micro_ttl 2055, do_GET 2079, _do_GET_inner 2163, _beta_block 5693, _board_decides 5717, _token_ok 5741, _sse 6260, _janitor 6293, _simulator 6346, main 6378
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
@@ -335,7 +335,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   talk 12, MEL 19, voice 20, who 34
 - **stop.html** (61 lines): page: Stop Recorder · SparrowMap
   Stop Recorder · SparrowMap 3
-- **stop.js** (110 lines): /stop: list of recordings, playback, transcript, court packet.
+- **stop.js** (111 lines): /stop: list of recordings, playback, transcript, court packet.
 - **sw.js** (236 lines): SparrowMap service worker.
   appShell 229
 - **tor.html** (96 lines): page: SparrowMap over Tor
