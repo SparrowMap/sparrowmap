@@ -1462,6 +1462,36 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, OSError):
             pass
 
+    def _basemap(self, path: str) -> None:
+        """The self-hosted vector map for a hub with no Caddy in front (the local mirror).
+
+        On the live box Caddy answers /basemap/ before the hub sees it. The mirror had no such
+        route, so its pages fell back to Carto, which now stamps "API KEY REQUIRED" on every
+        tile. Off unless SPARROW_BASEMAP_MIRROR=1 (only the mirror sets it: on the box this
+        would ask itself). The host is fixed and the path must match one of three exact shapes.
+        """
+        import os
+        import re
+        import urllib.request
+        m = re.fullmatch(r"/basemap/(style\.json|tiles/planet/\d{1,2}/\d{1,7}/\d{1,7}\.mvt"
+                         r"|glyphs/[A-Za-z0-9 ,%_-]{1,120}/\d{1,5}-\d{1,5}\.pbf)", path)
+        if os.environ.get("SPARROW_BASEMAP_MIRROR") != "1" or not m:
+            return self._send(404, b"", "text/plain")
+        from urllib.parse import quote, unquote
+        url = "https://map.sparrowmap.com/basemap/" + quote(unquote(m.group(1)), safe="/,")
+        if not _TILE_FETCH.acquire(timeout=10.0):
+            return self._send(404, b"", "text/plain")
+        try:
+            with urllib.request.urlopen(urllib.request.Request(
+                    url, headers={"User-Agent": "SparrowMap/0.1 (+https://sparrowmap.com)"}),
+                    timeout=15) as r:
+                raw, ctype = r.read(), r.headers.get_content_type()
+        except Exception:
+            return self._send(404, b"", "text/plain")
+        finally:
+            _TILE_FETCH.release()
+        return self._send(200, raw, ctype, {"Cache-Control": "public, max-age=604800"})
+
     def _tile(self, path: str) -> None:
         """Serve one basemap tile, from disk if we already have it.
 
@@ -3321,6 +3351,9 @@ class Handler(BaseHTTPRequestHandler):
 
             if p.startswith("/api/tile/"):
                 return self._tile(p)
+
+            if p.startswith("/basemap/"):
+                return self._basemap(p)
 
             if p == "/api/alpr":
                 # The FULL Flock/ALPR snapshot in the current viewport, so the

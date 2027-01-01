@@ -64,7 +64,8 @@
 
   function maps() {
     if (map) { map.remove(); map = dot = null; } const F = R.fixes; $('map').hidden = !F.length; if (!F.length) return;
-    map = L.map('map', { scrollWheelZoom: false }); try { window.sparrowBasemap(map, { maxZoom: 19 }); } catch (e) {}
+    // the view goes in FIRST: without one the map is not built yet, and basemap.js takes that for a failed basemap (Carto after 8 s)
+    map = L.map('map', { scrollWheelZoom: false }).fitBounds(L.latLngBounds(F.map(f => [f.lat, f.lon])).pad(0.15), { maxZoom: 17 }); try { window.sparrowBasemap(map, { maxZoom: 19 }); } catch (e) {}
     const q = F.map(f => [f.lat, f.lon]), line = L.polyline(q, { color: '#8ab8ff', weight: 4 }).addTo(map); const s = D.at(R, R.stopAt || R.t0);
     if (s) L.circle([s.lat, s.lon], { radius: s.acc || 5, color: '#ff6b60', weight: 2 }).addTo(map).bindTooltip(R.stopAt ? 'Stopped here' : 'Recording started');
     dot = L.circleMarker(q[0], { radius: 7, color: '#fff', fillColor: '#3b82f6', fillOpacity: 1 }).addTo(map); map.fitBounds(line.getBounds().pad(0.15), { maxZoom: 17 });
