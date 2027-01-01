@@ -61,8 +61,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _looks_private_security 126, _squash 145, classify 151, patrol_score 471
 - **core.py** (312 lines): SparrowMap - shared paths, config and small helpers.
   load_config 224, save_config 234, now 247, is_operator_addr 251, haversine_m 288, bearing_deg 299, angle_diff 309
-- **db.py** (2423 lines): SparrowMap - storage.
-  _migrate 465, close_thread 534, insert_sighting 598, upsert_node 662, heartbeat 742, class NotTaggable 767, set_markings 807, pending_areas 856, heartbeat_many 921, restore_node 968, audit 991, search_markings 1029, recent_sightings 1120, public_by_ids 1169, checkpoint_wal 1186, sighting 1225, wants_fullres_among 1264, add_signal_token 1314, list_signal_tokens 1332, add_signal_obs 1348, _build_nodes 1438, node 1535, stats 1597, bump_detections 1748, review_sighting 1783, open_report_counts 1893, public_decision_counts 1910, clear_snap 1969, add_review_token 1999, confirmed_calls 2018, add_feedback 2037, ack_feedback 2053, touch_review_token 2071, gov_heat 2086, active_driver_reports 2169, prune_driver_reports 2200, set_sighting_desc 2213, set_publish_span 2245, held_photos 2270, promote_sighting 2311
+- **db.py** (2459 lines): SparrowMap - storage.
+  _migrate 469, close_thread 546, insert_sighting 610, upsert_node 674, heartbeat 754, class NotTaggable 779, set_markings 819, pending_areas 868, heartbeat_many 933, restore_node 980, audit 1003, set_bot_final 1023, search_markings 1060, recent_sightings 1151, wal_mb 1209, track_for 1249, wants_fullres 1267, mark_fullres 1323, signal_token 1355, revoke_signal_token 1370, signal_matches 1417, nodes 1490, beat_window 1616, merge_window_row 1736, unreview_sighting 1797, add_report 1912, reports_for 1932, clear_snap 2000, add_review_token 2030, confirmed_calls 2049, add_feedback 2068, ack_feedback 2084, touch_review_token 2102, gov_heat 2117, active_driver_reports 2200, prune_driver_reports 2231, set_sighting_desc 2244, set_publish_span 2276, held_photos 2301, promote_sighting 2342
 
 ### deploy/
 - **cameras-box-setup.sh** (102 lines): Provision the PUBLIC-CAMERA POLLER box from nothing. Ubuntu 24.04, run as root.
@@ -174,8 +174,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6390 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 76, _surveillance_cameras 90, _cameras_confirmed 115, _haversine_m 123, _radar_dots 164, _live_points 241, _tile_prune 278, class Feed 546, __init__ 549, unsubscribe 559, publish 564, _alias_map 825, _app_release 867, _download_url 900, _plate_from_node 953, _slim_node 998, _public_rows 1019, class Handler 1055, log_message 1064, _drain_body 1121, _too_busy 1163, _send 1285, _app_exe 1429, _tile 1459, _err 1560, _wall 1608, _file 1655, _is_local 1781, _gated 1844, _micro_key_for 1950, _route_label 2021, do_POST 2117, _do_GET_inner 2121, _beta_block 5629, _ov_reviewer 5660, _token_ok 5677, _sse 6196, _checkpointer 6254, _simulator 6281, main 6313
+- **hub.py** (6385 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 76, _surveillance_cameras 90, _cameras_confirmed 115, _haversine_m 123, _radar_dots 164, _live_points 241, _tile_prune 278, class Feed 546, __init__ 549, unsubscribe 559, publish 564, _alias_map 825, _app_release 867, _download_url 900, _plate_from_node 953, _slim_node 998, _public_rows 1019, class Handler 1055, log_message 1064, _drain_body 1121, _too_busy 1163, _send 1285, _app_exe 1429, _tile 1459, _err 1560, _wall 1608, _file 1655, _is_local 1781, _gated 1844, _micro_key_for 1950, _route_label 2021, do_POST 2117, _do_GET_inner 2121, _beta_block 5624, _ov_reviewer 5655, _token_ok 5672, _sse 6191, _checkpointer 6249, _simulator 6276, main 6308
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
@@ -207,8 +207,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _alpr 140, alpr_in_box 157, alpr_available 184, alpr_cameras_near 190, alpr_polygons 220, _ring_contains 237, _ring_perimeter_m 253, _post 265, available 273, _m_per_deg 283, _point_to_segment_m 287, hotspot_polygons 299, _decode_shape 340, _subsample 365, _min_dist_to_path_m 376, _box 397, _cameras_on_path 405, _hotcells_on_path 443, _cam_lists 471, _tag 480, _route_avoiding 495, _near_end 512, route 530, _len 580, _cams 586, _hots 589, _add 618, speed_limit 690
 - **node_key.py** (119 lines): The camera's own signing key, held on the camera and nowhere else.
   _key_path 43, _harden 48, load 58, create 76, load_or_create 88, public_for 92, sign 97
-- **node_label.py** (172 lines): What a camera operator's label does to the sighting on the map.
-  _publishes 39, apply 60, _undo 146
+- **node_label.py** (164 lines): What a camera operator's label does to the sighting on the map.
+  _publishes 39, apply 60, _undo 141
 - **nodes.py** (552 lines): SparrowMap - node identity and enrollment.
   new_keypair 34, canonical 51, sign_event 63, verify_event 68, jitter_position 83, _distance_m 109, class NodeAuthError 118, _clean_name 122, enroll 130, span_of 351, sighting_position 359, in_view 545
 - **operator_auth.py** (170 lines): Operator authentication, for when the hub stops being private.
@@ -332,8 +332,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   payload 51, send 64, main 79
 - **qr.py** (96 lines): QR codes for camera keys.
   png 43, _selftest 58
-- **review_api.py** (1370 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
-  _pen_meta 35, fullres_keep 45, fullres_bulk 80, _note_trim 116, _score 142, head_rejected 151, bot_rejected 185, sees_held_for_owner 202, _write_meta 214, hold_for_owner 222, unhold 258, restore 274, _group_members 318, _settle_group 333, queue 375, crop_bytes 502, is_trusted 566, retracted 601, delete_retracted_photo 620, retracted_photo_bytes 644, _flags 710, _flag_reason 717, _flag_note 724, hold_photo 731, held_queue 799, held_photo_bytes 834, _drop_file 847, fix_photo 860, _delete_pen 967, tighten 980, _publish 1027, attach_confirmed_photo 1077, is_operator 1254, _mine 1267, approved 1274, reverse 1296, feedback_ack 1338, feedback_photo_bytes 1343, issue_token 1359, revoke_token 1365
+- **review_api.py** (1353 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
+  _pen_meta 35, fullres_keep 45, fullres_bulk 80, _note_trim 116, trimmed 129, head_rejected 151, bot_rejected 185, sees_held_for_owner 201, bot_said_no 205, _hold_for_owner 220, restore 251, _group_root 267, _group_members 295, _settle_group 310, crop_bytes 479, contributed 506, is_trusted 543, retracted 578, retracted_photo_bytes 621, park_reported 636, _flags 687, _flag_reason 694, _flag_note 701, may_fix 763, held_queue 776, held_photo_bytes 811, _drop_file 824, may_touch 921, _delete_pen 944, tighten 957, _publish 1004, attach_confirmed_photo 1054, is_operator 1237, _mine 1250, approved 1257, reverse 1279, feedback_ack 1321, feedback_photo_bytes 1326, issue_token 1342, revoke_token 1348
 - **review_auth.py** (315 lines): Reviewer access: many trusted people, each with their own revocable token.
   _hash 42, issue 47, revoke 57, has_own_token 61, ensure_own_token 69, listing 83, _presented 88, _node_for_key 104, identify 135, ensure_pool_token 217, reissue 255, login_value 301, cookie_header 309
 
@@ -404,8 +404,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **beta.py** (188 lines): Run the contributor beta from the desktop.
   ssh 40, box_py 52, cmd_setup 61, cmd_invite 77, cmd_revoke 97, cmd_tokens 109, api 121, cmd_board 137, main 169
 - **beta_setup.sh** (141 lines): Stand up (or refresh) the contributor beta on the live box. Idempotent.
-- **box_publish.py** (371 lines): Handle head-scored contributor crops on the public mirror.
-  _inbox_paths 49, _review_paths 53, _delete 57, _attach_snap 62, review_one 88, publish_one 135, reject_one 178, discard_one 211, _rewrite_meta 240, bot_one 253, bot_sweep 302, main 337, run 348
+- **box_publish.py** (370 lines): Handle head-scored contributor crops on the public mirror.
+  _inbox_paths 49, _review_paths 53, _delete 57, _attach_snap 62, review_one 88, publish_one 135, reject_one 178, discard_one 211, _rewrite_meta 240, bot_one 253, bot_sweep 301, main 336, run 347
 - **box_retract.py** (59 lines): Retract published sightings on the public mirror, by id.
   list_published 24, main 40
 - **box_review.py** (109 lines): The human gate for contributor government-calls, on the public mirror.
@@ -701,8 +701,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
   ok 14, clone 15, seal 18, trial 25, establish 31, main 42
-- **test_review_bot.py** (477 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
-  check 47, unit 56, near 61, fresh 74, card 155, key_ 300, tier_ 306, ids_ 307, row 339, tar_ 403, ssh_ 411
+- **test_review_bot.py** (490 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+  check 47, unit 56, near 61, fresh 74, card 155, key_ 300, tier_ 306, ids_ 307, closed_ 310, row 352, tar_ 416, ssh_ 424
 - **test_rv_gate.py** (79 lines): The review gate's helpers must all exist.
   inline_script 39, main 46
 - **test_security_not_police.py** (101 lines): A marked PRIVATE SECURITY vehicle must never publish as police.
