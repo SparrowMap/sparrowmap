@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Check a Stop Recorder packet</title>
+<style>body{font:17px/1.5 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 18px;color:#111;background:#fff}input{font:inherit;margin:14px 0}li{margin:4px 0}.ok{color:#0a6b2d}.no{color:#a11}code{word-break:break-all;font-size:13px}</style>
+<h1>Check this packet</h1><p>Choose the packet zip file. The check runs in this window and nothing is uploaded.</p><input type="file" id="f" accept=".zip"><div id="o" aria-live="polite"></div>
+<script>
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''),un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),te=new TextEncoder(),sha=async b=>hex(await crypto.subtle.digest('SHA-256',typeof b==='string'?te.encode(b):b));
+async function open(z){const t=new DataView(await z.slice(Math.max(0,z.size-22)).arrayBuffer());if(t.getUint32(0,true)!==0x06054b50)throw Error('This is not a packet zip (or it was changed by another program).');
+ const d=new DataView(await z.slice(t.getUint32(16,true),z.size).arrayBuffer()),o={};let p=0;for(let i=0;i<t.getUint16(10,true);i++){const s=d.getUint32(p+24,true),n=d.getUint16(p+28,true),off=d.getUint32(p+42,true),nm=new TextDecoder().decode(new Uint8Array(d.buffer,p+46,n));o[nm]=z.slice(off+30+n,off+30+n+s);p+=46+n+d.getUint16(p+30,true)+d.getUint16(p+32,true)}return o}
+document.getElementById('f').onchange=async e=>{const out=document.getElementById('o');out.textContent='Checking…';try{
+ const F=await open(e.target.files[0]),c=JSON.parse(await F['chain.json'].text()),pos={},bad=[];let prev='0'.repeat(64),r=0,rs=0,first,last;
+ const dk=await crypto.subtle.importKey('spki',un(c.device_key),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);let sk=null;try{sk=await crypto.subtle.importKey('raw',un(c.server_key),{name:'Ed25519'},false,['verify'])}catch(x){}
+ for(let i=0;i<c.links.length;i++){const l=c.links[i],n=l.size-28,a=pos[l.track]||0,b=await F[c.files[l.track]].slice(a,a+n).arrayBuffer();pos[l.track]=a+n;
+  const t=['sparrow-stop-1',c.id,l.seq,l.track,l.t0,l.t1,l.sha,l.csha,l.size,l.prev].join('|');
+  if(l.seq!==i||l.prev!==prev||await sha(t)!==l.head)bad.push('Piece '+i+': the chain is broken.');
+  if(await sha(b)!==l.sha)bad.push('Piece '+i+' ('+l.track+'): the file was changed.');
+  if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},dk,un(l.sig),te.encode(t)))bad.push('Piece '+i+': wrong device signature.');
+  if(l.receipt){r++;first=first||l.recv;last=l.recv;if(sk){if(await crypto.subtle.verify('Ed25519',sk,un(l.receipt),te.encode(['sparrow-stop-receipt-1',c.id,l.seq,l.head,l.recv].join('|'))))rs++;else bad.push('Piece '+i+': wrong server receipt.')}}prev=l.head}
+ for(const k in c.files)if((pos[k]||0)!==F[c.files[k]].size)bad.push(c.files[k]+': has extra bytes that were never sealed.');
+ out.textContent='';const h=document.createElement('h2');h.className=bad.length?'no':'ok';h.textContent=bad.length?'Not intact':'Intact: nothing was changed';out.append(h);const u=document.createElement('ul');
+ for(const s of (bad.length?bad.slice(0,20):['All '+c.links.length+' pieces match their fingerprints, in order.','Every piece carries the recording device’s signature.',r+' pieces have a server receipt'+(r?', from '+new Date(first).toISOString()+' to '+new Date(last).toISOString():'')+(sk?', signatures checked: '+rs+'.':'. This browser cannot check receipt signatures; try a newer one.')])){const li=document.createElement('li');li.textContent=s;u.append(li)}out.append(u);const q=document.createElement('p');q.innerHTML='Final fingerprint: <code></code>';q.lastChild.textContent=prev;out.append(q);window.RESULT={ok:!bad.length,n:c.links.length,rs}
+}catch(x){out.textContent='Could not check it: '+x.message;window.RESULT={ok:false,why:x.message}}};
+</script></html>

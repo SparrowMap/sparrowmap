@@ -248,6 +248,7 @@ a{color:var(--blue)}
         </div>
         <div class="bar"><i id="loadbar"></i></div>
         <div class="msg" id="watchMsg">Ready when you are.</div>
+        <div id="stopWatch"></div>
         <!-- 🚨 THE 38 MB DOWNLOAD IS THE PRIVACY GUARANTEE, SO SAY THAT.
              Setup telemetry shows people reaching model_loading and stopping,
              and a large unexplained download on a page about watching police
@@ -387,7 +388,9 @@ a{color:var(--blue)}
      banner - the one shown the moment a camera is enrolled, which is exactly
      when someone needs to move their token - no copy buttons at all. -->
 <script src="/static/copy.js?v=1"></script>
-<script src="/static/sparrow-app.js?v=40"></script>
+<script src="/static/stop-core.js?v=1"></script>
+<script src="/static/stop-watch.js?v=1"></script>
+<script src="/static/sparrow-app.js?v=41"></script>
 <!-- The camera app is where owners live, so this is where an 'owner' update
      actually reaches someone who can act on it. -->
 <script src="/static/updates.js?v=2"></script>

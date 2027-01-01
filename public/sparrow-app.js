@@ -811,7 +811,8 @@ async function syncHeld() {
   fullSyncing = true;
   try {
     const rows = await fullRows();
-    if (!rows.length) return;
+    const vids = window.StopWatch ? await StopWatch.wait() : [];
+    if (!rows.length && !vids.length) return;
     // Kept ones first, then the newest: what is most likely to be asked for.
     rows.sort((a, b) => (b.keep - a.keep) || (b.at - a.at));
     const sent = rows.slice(0, 400);
@@ -819,10 +820,13 @@ async function syncHeld() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json',
                  'Authorization': 'Bearer ' + node.token },
-      body: JSON.stringify({ node_id: node.id, ids: [], held: sent.map((x) => x.id) }),
+      body: JSON.stringify({ node_id: node.id, ids: [], watch: vids,
+                             held: [...new Set([...vids, ...sent.map((x) => x.id)])].slice(0, 400) }),
     });
     if (!r.ok) return;
     const d = await r.json();
+    // `police`: of the sightings with video on this device, the ones the map shows as police.
+    if (vids.length && Array.isArray(d.police)) StopWatch.answer(d.police, d.keep);
     const want = new Set(d.want_full || []);
     if (want.size) await sendHeldFull([...want]);
     // ⚠️ Delete only on an ANSWER. An older hub, or one whose lookup failed,
@@ -892,6 +896,7 @@ async function submit(tr) {
     // The hub has just told us a human is being asked about this crop. Ask the
     // one who is standing here, while the vehicle may still be in sight.
     if (r.id && tr.fullBest) holdFull(r.id, tr.fullBest);
+    if (r.id && window.StopWatch) StopWatch.sent(r.id, tr.t0, tr.t1);
     if (r.parked && r.id) askNow(r.id, tr.best, r.vclass);
   } catch (e) { net('busy', 'hub unreachable'); }
 }
@@ -1040,10 +1045,10 @@ async function loop() {
   for (const h of hits) {
     let tr = tracks.find((t) => iou(t.box, h.box) > 0.3);
     if (!tr) {
-      tr = { id: nextId++, seen: 0, best: null, bestArea: 0, sent: false, cls: h.cls };
+      tr = { id: nextId++, t0: Date.now(), seen: 0, best: null, bestArea: 0, sent: false, cls: h.cls };
       tracks.push(tr); seen++; $('#sSeen').textContent = seen;
     }
-    tr.box = h.box; tr.last = now; tr.seen++; tr.cls = h.cls; tr.score = h.score;
+    tr.box = h.box; tr.last = now; tr.t1 = Date.now(); tr.seen++; tr.cls = h.cls; tr.score = h.score;
     // Keep the BIGGEST view, not the first: a car is smallest as it enters.
     const area = (h.box[2]-h.box[0]) * (h.box[3]-h.box[1]);
     if (area > tr.bestArea) {
@@ -1133,10 +1138,12 @@ async function start() {
   sendBeat();
   beatTimer = setInterval(sendBeat, 30000);
   requestAnimationFrame(loop);
+  if (window.StopWatch) StopWatch.start(stream);
 }
 
 function stop() {
   running = false;
+  if (window.StopWatch) StopWatch.stop();
   lastWork = 0;                   // stopped watching: stop claiming to be online
   if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
   if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
@@ -1150,6 +1157,7 @@ function stop() {
   say($('#watchMsg'), 'Stopped.');
 }
 $('#btnStart').onclick = start;
+if (window.StopWatch && $('#stopWatch')) StopWatch.panel($('#stopWatch'), () => running ? stream : null);
 // 'cop' / 'gov' / 'not' are the verdict names review_api.verdict already uses,
 // so the phone answer and a /rv answer are literally the same call.
 $('#askCop').onclick = function () { answerNow('cop'); };

@@ -106,6 +106,8 @@
   .rbtn.on{color:var(--accent2);border-color:var(--accent)}
   .rbtn.warn{color:var(--live2)}
   #recenter{display:none}
+  #stopRec{position:absolute;z-index:1000;left:12px;bottom:calc(env(safe-area-inset-bottom) + 92px);min-height:56px;
+    padding:0 20px;border-radius:28px;border:2px solid #fff;background:#b3261e;color:#fff;font:700 17px system-ui}
   /* The controls menu: hidden until the ⋯ toggle opens it. A 2-column grid so
      all of it fits without a tall column, and scrollable as a backstop, bounded
      by the safe area so it never runs under the island or the home indicator. */
@@ -377,6 +379,7 @@
      live behind a single ⋯ toggle; recenter stays out as a contextual button
      (it only appears when you have panned away and need it back). The menu is a
      compact grid and scrolls, so every control is reachable in any orientation. -->
+<button id="stopRec" hidden>● Record</button>
 <div id="side">
   <button class="rbtn" id="recenter" title="Recenter">◎</button>
   <button class="rbtn" id="sideToggle" title="Controls">⋯</button>
@@ -453,6 +456,8 @@
 <script src="/vendor/leaflet-maplibre-gl.js"></script>
 <script src="/static/basemap.js?v=2"></script>
 <script src="/static/drive-nav.js?v=11"></script>
+<script src="/static/stop-core.js?v=1"></script>
+<script src="/static/stop-rec.js?v=1"></script>
 <script>
 (function(){
   "use strict";
@@ -694,6 +699,8 @@
     // from a user gesture - this runs inside the Start tap for that reason.
     try{
       var DOE=window.DeviceOrientationEvent;
+      var DME=window.DeviceMotionEvent;      // the same iPhone question covers both sensors
+      if(DME && typeof DME.requestPermission==='function') DME.requestPermission().catch(function(){});
       if(!DOE) return;
       if(typeof DOE.requestPermission==='function'){
         DOE.requestPermission().then(function(state){
@@ -1286,6 +1293,7 @@
     // to - which is how the two came to disagree in the first place.
     drawHdg();
     lastFix={ll:now,t:pos.timestamp};
+    if(stopOn) StopCore.Log.fix(pos);
     me=now;
     $('#mph').textContent=Math.max(0,Math.round(speedMph));
     if(trailOn){ trail.push(now); if(trail.length>1200)trail.shift(); drawTrail(); }
@@ -1341,6 +1349,15 @@
   document.addEventListener('visibilitychange',function(){
     if(document.visibilityState==='visible') keepAwake(); });
 
+  /* Stop Recorder. Where the server has it off, /api/stops/time is a 404 and none of this shows or runs.
+     The last 15 minutes of speed and position stay on this phone unless Record is tapped. */
+  var stopOn=false;
+  function stopReady(){ if(!window.StopCore||!window.StopRec) return;
+    fetch('/api/stops/time').then(function(r){ if(!r.ok) return; stopOn=true; StopCore.Log.start(); StopCore.kick(); $('#stopRec').hidden=false; }).catch(function(){}); }
+  $('#stopRec').onclick=function(){
+    StopRec.start({stream:camStream,gps:true}).then(function(ev){ if(ev){ toast('Sealed and saved. Open it from the Stops page.');
+      if(camOn){ camStop(); camStart(); } } }); };
+
   function start(){
     if(!('geolocation' in navigator)){ showCoverError('This device has no location support.'); return; }
     // Prime audio within the user gesture so the alert beep is allowed later.
@@ -1371,6 +1388,7 @@
     pollHeld(); setInterval(pollHeld,60000);
     navigator.geolocation.getCurrentPosition(onFix,onGeoErr,{enableHighAccuracy:true,timeout:15000,maximumAge:2000});
     navigator.geolocation.watchPosition(onFix,onGeoErr,{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+    stopReady();
     startCompass();   // must be asked from this gesture (iOS permission prompt)
     // Dashcam on by default - a driving app that watches the road is the point.
     // The camera-permission prompt rides on this same start gesture. A driver
@@ -1876,7 +1894,7 @@ function redactPlateBand(cv, geom) {
   }
   function dloop(){
     if(!camOn)return;
-    if(uiPaused){ return setTimeout(function(){requestAnimationFrame(dloop);}, 150); }
+    if(uiPaused||(window.StopRec&&StopRec.active())){ return setTimeout(function(){requestAnimationFrame(dloop);}, 150); }
     var v=$('#dashvid');
     if(v.readyState<2||!session){ return requestAnimationFrame(dloop); }
     letterbox(v,v.videoWidth,v.videoHeight);

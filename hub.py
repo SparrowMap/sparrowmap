@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import board
 import bugs
+import stops
 import nav
 import classify
 import db
@@ -741,7 +742,10 @@ RATE = {"/api/enroll": (600, 3600), "/api/sightings": (900, 3600),
         "/api/geocode": (3000, 3600),
         "/api/scanner": (3000, 3600),
         # The all-cameras overlay a driver pans over; polled as they move.
-        "/api/alpr": (6000, 3600)}
+        "/api/alpr": (6000, 3600),
+        # Stop Recorder: new recordings / posts / reports, site-wide. Pieces need the recording's own key.
+        "/api/stops/new": (600, 3600), "/api/encounters/new": (60, 3600),
+        "/api/encounters/report": (300, 3600)}
 
 
 # How many tile MISSES may be fetching from the upstream CDN at once.
@@ -1380,6 +1384,8 @@ class Handler(BaseHTTPRequestHandler):
             # 'wasm-unsafe-eval' above; this is the map's equivalent.)
             "worker-src 'self' blob:; "
             "connect-src 'self'; "
+            # The recorder plays back what it decrypted on the device: a blob: video on those two pages only.
+            + ("media-src 'self' blob:; " if self.path.split("?")[0].startswith(("/stop", "/encounters")) else "")
             + ("frame-ancestors https://sparrowmap.com https://www.sparrowmap.com; " if news_embed
                else "frame-ancestors 'none'; ")
             + "base-uri 'none'; "
@@ -1693,9 +1699,18 @@ class Handler(BaseHTTPRequestHandler):
         # Marked before any read, so a refusal AFTER this point never tries to
         # drain an already-consumed stream. See _drain_body.
         self._body_done = True
+        raw = self._raw_body(self.MAX_BODY, 10.0)
+        try:
+            return json.loads(raw.decode("utf-8")) if raw else {}
+        except Exception:
+            return {}
+
+    def _raw_body(self, cap: int, seconds: float) -> bytes | None:
+        """The request body as bytes, or None (nothing sent, too large, too slow, cut off)."""
+        self._body_done = True
         n = int(self.headers.get("Content-Length") or 0)
         if not n:
-            return {}
+            return None
         # 🚨 CAP BEFORE READING. Trusting Content-Length and calling read(n) with
         # no ceiling lets one request ask the box to buffer gigabytes; a handful
         # of those, or a slow-loris trickle, exhausts a thread-per-connection
@@ -1703,9 +1718,9 @@ class Handler(BaseHTTPRequestHandler):
         # the connection (unread bytes would otherwise corrupt the next
         # keep-alive request). The handler then sees {} and answers 400. No
         # response is sent from here, so the caller can never double-respond.
-        if n > self.MAX_BODY:
+        if n > cap:
             self.close_connection = True
-            return {}
+            return None
         # 🚨 A WALL-CLOCK DEADLINE, NOT JUST A PER-RECV TIMEOUT.
         # The socket timeout (dualstack.IDLE_TIMEOUT_S) applies to each recv
         # individually, so a client sending one byte every 19 seconds resets it
@@ -1739,7 +1754,7 @@ class Handler(BaseHTTPRequestHandler):
         # "reconnecting"). Now each pass makes ONE recv (read1) whose timeout
         # is the time LEFT, so a timeout can only mean the deadline passed.
         # tools/test_body_gap.py fails on the old loop.
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + seconds
         prev_timeout = None
         try:
             prev_timeout = self.connection.gettimeout()
@@ -1753,7 +1768,7 @@ class Handler(BaseHTTPRequestHandler):
                     # The bytes cannot be left in the socket for the next
                     # request on this connection.
                     self.close_connection = True
-                    return {}
+                    return None
                 try:
                     self.connection.settimeout(left)
                     part = self.rfile.read1(min(65536, n - got))
@@ -1761,10 +1776,10 @@ class Handler(BaseHTTPRequestHandler):
                     # Out of time (or the socket failed). A timed-out socket
                     # file cannot be read again, so stop - do not loop.
                     self.close_connection = True
-                    return {}
+                    return None
                 if not part:
                     self.close_connection = True
-                    return {}
+                    return None
                 chunks.append(part)
                 got += len(part)
         finally:
@@ -1773,10 +1788,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.connection.settimeout(prev_timeout)
             except Exception:
                 pass
-        try:
-            return json.loads(b"".join(chunks).decode("utf-8"))
-        except Exception:
-            return {}
+        return b"".join(chunks)
 
     def _is_local(self) -> bool:
         """May this caller retract a published claim?
@@ -2380,6 +2392,10 @@ class Handler(BaseHTTPRequestHandler):
                 if len(rest) == 2 and rest[0] == "images":
                     return self._file(PUBLIC / "vendor" / "images"
                                       / Path(rest[1]).name)
+                # Speech-to-text models for the Stop Recorder: one literal folder each, same guard.
+                if 3 <= len(rest) <= 4 and rest[0] == "whisper" and rest[1] == "base.en" \
+                        and (len(rest) == 3 or rest[2] == "onnx"):
+                    return self._file(PUBLIC.joinpath("vendor", *rest[:-1]) / Path(rest[-1]).name)
                 return self._file(PUBLIC / "vendor" / Path(p[8:]).name)
             if p.startswith("/static/"): return self._file(PUBLIC / Path(p[8:]).name)
             if p.startswith("/snap/"):   return self._file(SNAPS / Path(unquote(p[6:])).name)
@@ -2395,6 +2411,15 @@ class Handler(BaseHTTPRequestHandler):
             # --- reviewer app (token-gated; separate from operator /review) ---
             if p == "/drive":
                 return self._file(PUBLIC / "drive.html")
+            # STOP RECORDER (2027-01-01) + Police Encounters. See stops.py. 404 until config `stop_recorder`.
+            if p in ("/stop", "/encounters") or p.startswith(("/encounters/", "/api/stops/", "/api/encounters")):
+                if not stops.enabled():
+                    return self._err(404, "not found")
+                if p == "/stop":
+                    return self._file(PUBLIC / "stop.html")
+                if p.startswith("/encounters") and not p.startswith("/encounters/v/"):
+                    return self._file(PUBLIC / "encounters.html")
+                return stops.handle_get(self, p, q)
             if p == "/api/drive/reports":
                 # Live crowd reports for the driving radar. Public read, like the
                 # map. Ephemeral and unverified by construction.
@@ -3729,6 +3754,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(415, "state-changing requests must be "
                                           "application/json")
 
+            if p.startswith(("/api/stops/", "/api/encounters/")):
+                if not stops.enabled():
+                    return self._err(404, "not found")
+                return stops.handle_post(self, p, parse_qs(urlparse(self.path).query), rate_ok)
+
             if p == "/api/enroll":
                 b = self._body()
                 # 🚨 THE LIMIT IS ON CREATING CAMERAS, NOT ON CORRECTING ONE.
@@ -4305,6 +4335,12 @@ class Handler(BaseHTTPRequestHandler):
                                        if i not in want]
                     except Exception as exc:
                         print(f"[parked] fullres_keep failed for {nd['id']}: {exc}")
+                # `watch`: sightings a fixed camera has video of (stop-watch.js).
+                # It is told which ones the map shows as POLICE, nothing else.
+                if b.get("watch"):
+                    res["police"] = db.police_among(nd["id"], b["watch"])
+                if isinstance(b.get("police_since"), (int, float)):
+                    res["police_at"] = db.police_since(nd["id"], b["police_since"])
                 return self._json(res)
 
             if p == "/api/node/key":
@@ -6239,6 +6275,7 @@ def _janitor() -> None:
             # own camera key) live 30 days. bugs.sweep() existed since 08-15 but
             # nothing called it, so none ever left; Matthew turned it on 10-28.
             n = bugs.sweep()
+            stops.sweep()
             if n:
                 print(f"[janitor] {n} bug report(s) older than 30 days deleted", flush=True)
         except Exception:

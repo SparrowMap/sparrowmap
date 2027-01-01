@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Stop Recorder · SparrowMap</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0d1219">
+<link rel="icon" href="/static/icon-192.png"><link rel="stylesheet" href="/vendor/leaflet.css"><link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<style>
+:root{--bg:#0d1219;--panel:#141b25;--line:#263243;--ink:#e8eef6;--dim:#9fb0c4;--accent:#3b82f6;--ok:#4ade80;--bad:#ff8077;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:18px 16px 80px}a{color:#8ab8ff}h1{font-size:28px;line-height:1.2;margin:10px 0 6px}h2{font-size:19px;margin:28px 0 8px}p{margin:8px 0}
+.dim{color:var(--dim)}.sm{font-size:14px}button,.btn{font:600 16px system-ui;color:var(--ink);background:#222d3c;border:1px solid var(--line);border-radius:10px;min-height:46px;padding:8px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #8ab8ff;outline-offset:2px}button:disabled{opacity:.5}
+button.go{background:#c62828;border-color:#c62828;font-size:20px;width:100%;min-height:72px;justify-content:center;margin:14px 0 6px}button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}ul.ev{list-style:none;padding:0;margin:0}ul.ev button{width:100%;justify-content:space-between;text-align:left;margin:0 0 8px;min-height:62px;background:var(--panel);font-weight:400}ul.ev b{display:block}
+input[type=text],textarea,select{font:16px system-ui;color:var(--ink);background:#0b1017;border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}label{display:block;margin:10px 0 4px}
+.cams{display:flex;gap:6px;background:#000;border-radius:12px;overflow:hidden;min-height:140px}.cams video{flex:1;min-width:0;max-height:56vh;background:#000;object-fit:contain}.cams p{margin:auto;padding:20px}
+.bar{display:flex;gap:12px;align-items:center;margin:10px 0}.bar input{flex:1;min-width:0;accent-color:var(--accent);height:30px}.bar .t{font-family:ui-monospace,monospace;white-space:nowrap}
+#map{height:280px;border-radius:12px;background:#111}#map[hidden]+*{margin-top:0}#chart{width:100%;height:150px;display:block;cursor:pointer;touch-action:pan-y}
+ol.tl{list-style:none;margin:0;padding:0}ol.tl button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #1d2733;border-radius:0;font-weight:400;gap:14px;align-items:baseline;min-height:44px;padding:8px 4px}
+ol.tl .c{font:14px ui-monospace,monospace;color:var(--dim);flex:0 0 92px}ol.tl .a{margin-left:auto;color:var(--dim);font-size:14px;white-space:nowrap}ol.tl .on{background:#1a2635}
+.seal{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:12px 0;background:var(--panel)}.seal.ok b{color:var(--ok)}.seal.no b{color:var(--bad)}code{font-size:12px;word-break:break-all;color:var(--dim)}
+.w{display:grid;grid-template-columns:118px 1fr;gap:8px;align-items:start;margin:6px 0}.w button{min-height:42px;font-size:14px;padding:4px 8px;justify-content:center}.w textarea{min-height:42px;resize:vertical;field-sizing:content}.w.s1 button{background:#3a2d16}.w.s2 button{background:#17352c}.w.s3 button{background:#35203a}
+.w.on textarea{border-color:var(--accent)}#busy{position:fixed;left:0;right:0;bottom:0;background:#1b2636;padding:12px 16px max(12px,env(safe-area-inset-bottom));text-align:center;z-index:900}
+@media(max-width:560px){ol.tl .c{flex-basis:80px}.cams.two{flex-direction:column}.cams.two video{max-height:38vh}.w{grid-template-columns:92px 1fr}}
+</style></head><body>
+<main>
+<section id="list">
+  <h1>Stop Recorder</h1>
+  <p>Records a traffic stop from your phone: picture, sound, place and speed, sealed as it records so a change can be seen later. Only you can open it.</p>
+  <button class="go" id="rec">Record now</button>
+  <p class="dim sm">In <a href="/drive">drive mode</a> the phone also keeps the last 15 minutes of speed and position, on the phone only, and adds them when you record.</p>
+  <h2>Your recordings</h2><ul class="ev" id="evs"></ul><p id="none" class="dim" hidden>None yet.</p>
+  <details><summary>Before you record</summary>
+    <p>In the United States you may record police doing their job in public, as long as you do not get in the way. Rules for recording sound differ by state: in most, including Michigan, one person in the conversation agreeing is enough, and that can be you. Some states want everyone told, so say it out loud: “I am recording.”</p>
+    <p>Put the phone in a mount before you drive. At a stop: stay calm, keep your hands where they can be seen, say before you reach for anything, and do not argue at the roadside. If an officer tells you to put the phone down, set it down; it keeps recording.</p>
+    <p class="dim">This is general information, not legal advice.</p></details>
+  <details><summary>Both cameras at once</summary><p>Some Android phones can record the road and the cabin at the same time. iPhone browsers cannot: there you switch between them with one tap, and sound and speed never stop.</p>
+    <p class="row"><button id="two">Test this phone</button><span id="twosay" role="status"></span></p></details>
+  <details><summary>Open your recordings on another phone</summary>
+    <p>The recovery code opens everything you have recorded. Anyone who has it can too, so keep it like a house key. We do not have a copy.</p>
+    <div class="row"><button id="showcode">Show my recovery code</button></div><p><code id="code"></code></p>
+    <label for="incode">Have a code from another phone?</label><div class="row"><input type="text" id="incode" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="usecode">Use this code</button></div><p id="codesay" role="status"></p></details>
+  <p><a href="/encounters">Police Encounters: recordings people chose to share</a></p>
+</section>
+<section id="one" hidden>
+  <p><button id="back">← All recordings</button></p>
+  <h1 id="title"></h1><p class="dim" id="when"></p>
+  <div class="cams" id="cams"></div>
+  <div class="bar"><button id="play" class="main" aria-label="Play">Play</button><input type="range" id="seek" min="0" step="0.1" aria-label="Position in the recording"><span class="t" id="pos"></span></div>
+  <p id="now" class="dim sm"></p>
+  <div class="seal" id="seal"></div>
+  <div class="row"><button id="words">Write the transcript</button><button id="packet">Save court packet</button><button id="share">Make a video to share</button></div>
+  <h2>What happened when</h2><ol class="tl" id="tl"></ol><p class="dim sm" id="tlnote"></p>
+  <div id="spd"><h2>Speed</h2><canvas id="chart"></canvas><p class="sm" id="spdsay"></p><div id="map" role="region" aria-label="Where it happened"></div></div>
+  <div id="trbox" hidden><h2>Transcript</h2><p class="dim sm">A machine draft, made on this phone. Check it against the sound. Tap a name to change who spoke; your corrections are saved apart from the sealed recording.</p><div class="row" id="names"></div><div id="tr"></div></div>
+  <h2>Notes</h2><label for="ttl">Title</label><input type="text" id="ttl" maxlength="120"><label for="notes">Notes, badge numbers, names</label><textarea id="notes" rows="4"></textarea>
+  <p class="row"><button id="del">Delete this recording</button><span id="delsay" class="sm" role="status"></span></p>
+</section>
+<section id="edit" hidden></section>
+</main><div id="busy" role="status" hidden></div>
+<script src="/vendor/leaflet.js"></script><script src="/vendor/maplibre-gl.js"></script><script src="/vendor/leaflet-maplibre-gl.js"></script><script src="/static/basemap.js?v=2"></script>
+<script src="/static/stop-core.js?v=1"></script><script src="/static/stop-rec.js?v=1"></script><script src="/static/stop-data.js?v=1"></script><script src="/static/stop-edit.js?v=1"></script><script src="/static/stop.js?v=1"></script><script src="/static/sitenav.js?v=40"></script>
+</body></html>

@@ -1320,6 +1320,26 @@ def wants_fullres_among(node_id: str, ids) -> list[int]:
     return [int(r["id"]) for r in cur.fetchall()]
 
 
+def police_among(node_id: str, ids) -> list[int]:
+    """Of this camera's own sightings, the ones on the public map as police (not other government cars)."""
+    try:
+        ids = sorted({int(i) for i in ids})[:400]
+    except (TypeError, ValueError):
+        return []
+    if not ids:
+        return []
+    return [int(r["id"]) for r in connect().execute(
+        f"""SELECT id FROM sightings WHERE node_id = ? AND tier = 'public' AND vclass = 'police'
+               AND id IN ({",".join("?" * len(ids))})""", (node_id, *ids))]
+
+
+def police_since(node_id: str, since: float) -> list[dict]:
+    """This camera's own sightings the map shows as police, seen after `since` (tools/encounter_watch.py)."""
+    return [{"id": int(r["id"]), "ts": float(r["ts"])} for r in connect().execute(
+        """SELECT id, ts FROM sightings WHERE node_id = ? AND ts > ? AND tier = 'public' AND vclass = 'police'
+           ORDER BY ts DESC LIMIT 200""", (node_id, float(since)))]
+
+
 def mark_fullres(sid: int, name: str) -> None:
     """Remember that the good picture arrived, so it is never asked for twice."""
     c = connect()

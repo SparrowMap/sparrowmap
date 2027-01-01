@@ -24,6 +24,9 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | camera nodes, keys, labels | nodes.py, node_key.py, node_label.py; page public/node* |
 | desktop app (Windows camera node) | desktop/ (build.py, *.spec) |
 | landing site sparrowmap.com | landing/ (Cloudflare Pages + worker/) |
+| Stop Recorder (/stop, sealed recordings) | stops.py (server store, `stop_recorder` in config.json turns it on, off = 404), public/stop-core.js (keys, chain, upload), stop-rec.js (cameras), stop-data.js (timeline, court packet), stop-edit.js + stop-hide.js (share video, covering), stop-words.js (transcript), stop-check.html (offline checker); tests tools/test_stops.py, tools/verify_stop.py packet.zip |
+| Stop Recorder on fixed cameras | browser camera: public/stop-watch.js in /app; RTSP/HLS camera: tools/encounter_watch.py; trigger = confirmed police only, db.py `police_among`, `police_since` |
+| Police Encounters (public posts) | public/encounters.html/.js, stops.py `posts`, `admin`; approve at home: tools/encounters_review.py |
 | LoRa / RF scanning | rf/ (PLAN.md, rf_scan.py, esp32_sparrow.ino) |
 | deploy to the box | tools/deploy.py ONLY (gate: tools/preflight.py) |
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |

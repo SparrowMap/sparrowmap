@@ -18,7 +18,7 @@
  * JS fix quietly knocked every phone camera offline until it finished pulling
  * the model over mobile data. Version the code; never the thing that takes a
  * minute to fetch. */
-const CACHE = 'sparrow-app-v11';
+const CACHE = 'sparrow-app-v12';
 // Deliberately the LAST app cache name rather than a fresh one: devices already
 // hold the model under it, and renaming would throw away the very download this
 // split exists to protect. Bump ONLY when the vendored model itself changes.
@@ -68,6 +68,8 @@ const SHELL = [
   '/vendor/leaflet-maplibre-gl.js',
   '/static/sitenav.js',
   '/static/install.js',
+  // The Stop Recorder has to open with no signal.
+  '/stop', '/static/stop-core.js', '/static/stop-rec.js', '/static/stop-data.js', '/static/stop-edit.js', '/static/stop.js', '/static/stop-watch.js',
   '/static/offline.js',
   '/static/transparency.js',
   '/static/manifest-map.webmanifest',
@@ -229,5 +231,6 @@ function appShell(url) {
   if (p === '/app' || p.startsWith('/app/') || p === '/key' || p === '/aim') {
     return '/app';
   }
+  if (p === '/stop') return '/stop';
   return '/';
 }
