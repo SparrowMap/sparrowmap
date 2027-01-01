@@ -1871,7 +1871,7 @@ def review_sighting(sighting_id: int, verdict: str) -> None:
         #
         # Same failure shape this project keeps finding: not a crash, an
         # erasure that looks exactly like normal operation.
-        conn.execute("""UPDATE sightings
+        cur = conn.execute("""UPDATE sightings
                         SET was_vclass=vclass, was_conf=vclass_conf,
                             was_why=vclass_why,
                             tier='private', vclass='civilian', vclass_conf=NULL,
@@ -1885,7 +1885,9 @@ def review_sighting(sighting_id: int, verdict: str) -> None:
         # row twice is not a normal path, but node_label can re-run a verdict,
         # and a guard that costs one clause is cheaper than an unrecoverable
         # overwrite of the evidence.
-        if conn.total_changes == 0:
+        # rowcount, not conn.total_changes: that counts every change since the connection opened, so
+        # a row rejected, confirmed, then rejected again stayed PUBLIC with the "no" logged (01-01-2027).
+        if cur.rowcount == 0:
             conn.execute("""UPDATE sightings
                             SET tier='private', vclass='civilian',
                                 vclass_conf=NULL, plate_text=NULL,
