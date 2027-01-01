@@ -57,7 +57,7 @@ def _publishes(vclass: str) -> bool:
     return privacy.tier_for(vclass) == "public"
 
 
-def apply(sid: int, row: dict, label: str, undo: str = "", photo=None) -> dict:
+def apply(sid: int, row: dict, label: str, undo: str = "") -> dict:
     """Make the map agree with the human. Returns what changed, or nothing.
 
     `undo` carries what a previous call reported doing, so clearing a label
@@ -67,6 +67,12 @@ def apply(sid: int, row: dict, label: str, undo: str = "", photo=None) -> dict:
     than no undo, because it tells you the mistake is fixed. #27421 sat on the
     public map for fourteen hours behind precisely that.
     """
+    if row.get("tier") != "public" and review_api.bot_said_no(sid, row):
+        # 🚨 THE REVIEW BOT'S NO IS FINAL (his rule 2027-01-01). A driver's "police" used to publish
+        # over it, and an ordinary SUV stood on the map as police. Nothing changes here whatever the
+        # answer or the undo says (`undo` is the client's word); only the operator can restore it.
+        return {"did": None, "published": False, "final": True,
+                "note": "the review bot rejected this one, so it stays off the map"}
     if undo:
         return _undo(sid, undo)
     if label not in VALID:
@@ -101,17 +107,6 @@ def apply(sid: int, row: dict, label: str, undo: str = "", photo=None) -> dict:
             return {"did": "recorded_gov", "published": False,
                     "note": "recorded as government but not published - the "
                             "map shows police vehicles only"}
-        if tier != "public" and review_api.bot_said_no(sid, row):
-            # 🚨 THE BOT SAID NO AND THE DRIVER SAID YES: THE OPERATOR DECIDES (his ask 2027-01-01).
-            # This label used to publish at once, over the bot's rejection, and an ordinary SUV
-            # stood on the map as police. Either of them can be the one that is wrong, so nobody's
-            # answer publishes here: the card waits in the operator's own review.
-            sent = review_api.hold_for_owner(
-                sid, row, "label", "the camera's operator says police, the review bot said no",
-                photo() if callable(photo) else photo)
-            return {"did": "sent_to_review" if sent else None, "published": False,
-                    "note": "a reviewer checks this one before it goes on the map" if sent else
-                            "the picture of this one is gone, so it was not published"}
         if tier != "public":
             db.promote_sighting(sid, label, None,
                                 "confirmed as a government vehicle by the "
@@ -145,9 +140,6 @@ def apply(sid: int, row: dict, label: str, undo: str = "", photo=None) -> dict:
 
 def _undo(sid: int, was: str) -> dict:
     """Reverse exactly what a previous apply() reported doing."""
-    if was == "sent_to_review":
-        review_api.unhold(sid)
-        return {"did": "undone", "undone": "taken out of review"}
     if was == "promoted":
         db.review_sighting(sid, "retracted")
         done = "taken off the map"

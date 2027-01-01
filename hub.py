@@ -3989,12 +3989,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._err(403, "not your camera's sighting")
                 label = str(b.get("label") or "")
                 undo = str(b.get("undo") or "")
-                def _photo():
-                    try:
-                        return snapshot.decode_bytes(str(b["snap_b64"])) if b.get("snap_b64") else None
-                    except Exception:
-                        return None
-                out = node_label.apply(sid, row, label, undo=undo, photo=_photo)
+                out = node_label.apply(sid, row, label, undo=undo)
                 if out.get("error"):
                     return self._err(400, out["error"])
 
@@ -4063,8 +4058,8 @@ class Handler(BaseHTTPRequestHandler):
                 # looked, and leaving that one in the queue is the same wasted
                 # second look. `unsure` is deliberately not an answer, and an
                 # undo must put nothing back - it is a reversal, not a verdict.
-                # And not when the answer was "ask the operator": that card IS the question.
-                if undo or out.get("did") == "sent_to_review":
+                # And not when the review bot's no is final: that card is closed, or the operator's.
+                if undo or out.get("final"):
                     pass
                 elif label in node_label.VALID and label != "unsure":
                     try:

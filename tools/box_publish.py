@@ -254,9 +254,8 @@ def bot_one(item: dict) -> None:
     """The review bot ruled "not police". A PROGRAM's opinion: the card is HIDDEN, not removed.
 
     Nothing is deleted, nothing is published and the sighting row is not touched. The pen meta
-    gets a `bot` block; review_api.queue() then files the card in the pile /rv already has for
-    crops the head threw out ("Show the rejected ones"), with the bot's reason on it, where a
-    person can still open it and say Cop. So the worst a wrong ruling can do is cost a look.
+    gets a `bot` block and review_api.queue() stops showing the card to anybody. Final unless the
+    operator restores it from his Rejections page (his rule 2027-01-01; db.bot_final).
 
     The audit line is `review:bot_reject` by actor `bot` - a new action on purpose. The label
     syncs read `review:reject` as a HUMAN "civilian" training label (that is how 13.8M automatic

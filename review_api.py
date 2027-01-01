@@ -183,32 +183,30 @@ def head_rejected(meta: dict) -> bool:
 
 
 def bot_rejected(meta: dict) -> bool:
-    """Did the review bot hide this card? (tools/review_bot.py, live mode only.)
+    """Did the review bot reject this card? (tools/review_bot.py, live mode only.)
 
-    Same pile as head_rejected, same safety: the card stays in the pen with its crop, and a
-    person who opens "Show the rejected ones" sees the bot's reason and can overrule it. A card
-    the public REPORTED is never hidden - that question was put to a person.
+    Final unless the operator restores it (below). A card the public REPORTED is never hidden -
+    that question was put to a person.
     """
     b = meta.get("bot") or {}
     return b.get("verdict") == "not" and not meta.get("reported")
 
 
-# --- cards only the operator may answer (2027-01-01) ---------------------------------------------
-# His ask: a sighting whose driving-camera label the review bot rejected goes to HIS review before it
-# can go public (an ordinary SUV reached the map that way), and a wrong rejection can be restored,
-# "through his approve, never straight public". Both are the same thing: the card goes (back) into
-# the pen marked `owner_only`, and nobody but the operator sees it or can answer it.
+# --- the bot's no is final (2027-01-01) ----------------------------------------------------------
+# His rule: "bot rejected should be kept rejected unless i review them and reverse them". Nobody
+# else's answer (a driver's label, another reviewer's Cop) publishes one, and there is no review
+# queue for them: he reads them on his private Rejections page and restores a wrong one, which puts
+# it in the pen marked `owner_only` for his own approve. db.promote_sighting enforces it as well.
 
 def sees_held_for_owner(reviewer: dict) -> bool:
     return is_operator(reviewer) or bool(reviewer.get("hand_minted"))
 
 
 def bot_said_no(sid: int, row: Optional[dict]) -> bool:
-    """Did the review bot reject this sighting, with no answer from the operator since?"""
+    """Is this sighting closed to everyone but the operator (rejected, or restored for him)?"""
     meta = _pen_meta(sid)
-    if meta.get("owner_only") or bot_rejected(meta):
-        return True
-    return ((row or {}).get("decided_by") == "bot" and (row or {}).get("reviewed") == "retracted")
+    return (bool(meta.get("owner_only")) or bot_rejected(meta) or db.bot_final(sid)
+            or ((row or {}).get("decided_by") == "bot" and (row or {}).get("reviewed") == "retracted"))
 
 
 def _write_meta(sid: int, meta: dict) -> None:
@@ -219,21 +217,14 @@ def _write_meta(sid: int, meta: dict) -> None:
     tmp.replace(mp)
 
 
-def hold_for_owner(sid: int, row: dict, how: str, why: str, photo: Optional[bytes] = None) -> bool:
+def _hold_for_owner(sid: int, row: dict, photo: Optional[bytes]) -> bool:
     """Put this sighting in front of the operator, and nobody else. Publishes nothing.
 
-    `how` = "label" (a camera operator said police, the bot had said no) or "restored". The pen's
-    own crop is kept when it is still there; otherwise `photo` is shrunk to pen size. False = there
-    is no picture to judge by, so there is nothing to ask him.
+    The pen's own crop is kept when it is still there; otherwise `photo` is shrunk to pen size.
+    False = there is no picture to judge by, so there is nothing to ask him.
     """
-    sid = int(sid)
     meta = _pen_meta(sid)
-    if meta and (mirror.REVIEW / f"{sid}.jpg").exists():
-        if meta.get("owner_only"):
-            return True
-        if meta.get("bot"):
-            meta["bot_was"] = meta.pop("bot")
-    else:
+    if not (meta and (mirror.REVIEW / f"{sid}.jpg").exists()):
         if not photo:
             return False
         try:
@@ -246,29 +237,15 @@ def hold_for_owner(sid: int, row: dict, how: str, why: str, photo: Optional[byte
                 "node_name": node.get("name") or "a camera",
                 "vclass": row.get("was_vclass") or row.get("vclass"), "body": row.get("body")}):
             return False
-        meta = dict(_pen_meta(sid), remade=True)
+        meta = _pen_meta(sid)
+    meta.pop("bot", None)
     if head_rejected(meta):
         meta["head"] = dict(meta["head"], near_miss=True)      # or the head's own filter hides it
-    meta.update(owner_only=how, bot_released=time.time(), why=why)
+    meta.update(owner_only="restored", bot_released=time.time(),
+                why="you restored this one from the rejections")
     _write_meta(sid, meta)
     db.unreview_sighting(sid)
     return True
-
-
-def unhold(sid: int) -> None:
-    """The camera operator took the label back: the card goes back to where the bot had put it."""
-    meta = _pen_meta(sid)
-    if meta.get("owner_only") != "label":
-        return
-    if meta.get("remade"):
-        _delete_pen(sid)
-        db.review_sighting(sid, "retracted")
-        return
-    for k in ("owner_only", "bot_released"):
-        meta.pop(k, None)
-    if meta.get("bot_was"):
-        meta["bot"] = meta.pop("bot_was")
-    _write_meta(sid, meta)
 
 
 def restore(reviewer: dict, sid: int, photo: Optional[bytes], ip: str = "") -> dict:
@@ -281,7 +258,7 @@ def restore(reviewer: dict, sid: int, photo: Optional[bytes], ip: str = "") -> d
         return {"ok": False, "error": "this sighting is no longer in the database"}
     if row.get("tier") == "public":
         return {"ok": False, "error": "it is already on the map"}
-    if not hold_for_owner(sid, row, "restored", "you restored this one from the rejections", photo):
+    if not _hold_for_owner(sid, row, photo):
         return {"ok": False, "error": "there is no picture of it left to review"}
     db.audit("review:restored", str(sid), actor=reviewer.get("label") or "reviewer", ip=ip)
     return {"ok": True, "id": sid}
@@ -394,7 +371,7 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
     if not mirror.REVIEW.exists():
         return {"items": [], "count": 0, "hidden": 0}
     items = []
-    hidden = 0
+    hidden = bot_final = 0
     metas = {}
     for jp in mirror.REVIEW.glob("*.json"):
         try:
@@ -434,8 +411,10 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
         mine_only = reviewer.get("own_nodes") or allowed
         if scope == "mine" and mine_only is not None and node_id not in mine_only:
             continue
-        by_bot = bot_rejected(meta)
-        was_rejected = head_rejected(meta) or by_bot
+        if bot_rejected(meta):
+            bot_final += 1                 # final: not anybody's queue, not even the rejected pile
+            continue
+        was_rejected = head_rejected(meta)
         if was_rejected:
             hidden += 1
         if was_rejected != bool(rejected):
@@ -463,8 +442,6 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
             "report_reason": meta.get("report_reason") or "",
             "why": meta.get("why") or "",
             "owner_only": meta.get("owner_only") or "",
-            # The review bot's ruling and its reason, so the rejected pile says WHY.
-            "bot": ((meta.get("bot") or {}).get("reason") or "bot") if by_bot else "",
             # People standing in the crop (sparrow_content/daily/officers.py --pen --mark): officers on foot at a
             # stop or a scene = the news-station shot Matthew asked for 12-20. Shown and put first.
             "on_foot": meta.get("on_foot") or 0,
@@ -496,7 +473,7 @@ def queue(reviewer: dict, scope: str = "pool", limit: int = 60,
     # `hidden` is reported rather than swallowed. A filter that silently shrinks
     # a queue is indistinguishable from a queue that is genuinely empty, and
     # this one is capable of hiding hundreds of items at once.
-    return {"items": items[:limit], "count": len(items), "hidden": hidden}
+    return {"items": items[:limit], "count": len(items), "hidden": hidden, "bot_final": bot_final}
 
 
 def crop_bytes(sid: int) -> Optional[bytes]:
@@ -1174,6 +1151,10 @@ def verdict(reviewer: dict, sid: int, call: str, ip: str = "",
     who = reviewer.get("label") or "reviewer"
     if not may_touch(reviewer, sid):
         return {"ok": False, "error": "not your camera"}
+    mine = _pen_meta(sid).get("owner_only")          # restored by the operator, for his own answer
+    if call == "cop" and not mine and bot_said_no(sid, db.sighting(sid)):
+        return {"ok": False, "id": sid, "error": "the review bot rejected this one, and that stands "
+                                                 "unless the operator restores it"}
     if call == "cop":
         # 🚨 TELL THE REVIEWER THE TRUTH IF THEIR DECISION CANNOT LAND.
         # promote_sighting now raises when the row is gone, which happens when
@@ -1233,6 +1214,8 @@ def verdict(reviewer: dict, sid: int, call: str, ip: str = "",
         except Exception:
             pass
         db.audit("review:reject", str(sid), actor=who, ip=ip)
+        if mine:
+            db.set_bot_final(sid)        # he looked again and agreed: nobody else reopens it
         return {"ok": True, "id": sid, "verdict": "not",
                 "alike": _settle_group(sid, "not", who, ip)}
     if call == "skip":

@@ -343,7 +343,7 @@ def wall_picks(box: dict, get, words: dict | None = None) -> list:
     for s, meta in box["pen"].items():
         row = get(int(s))
         if meta.get("owner_only"):
-            # Kept for him alone: he restored it, or a driver said police where the bot had said no.
+            # Kept for him alone: he restored it from the Rejections page.
             # It was answered before, so neither that answer nor the bot's may hide it again.
             out.append({"id": int(s), "ts": meta.get("ts") or (row["ts"] if row else 0),
                         "p": round(float((row["p"] if row else None) or 0), 5), "sure": False, "word": "",

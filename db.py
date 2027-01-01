@@ -102,6 +102,10 @@ CREATE TABLE IF NOT EXISTS audit (
 );
 CREATE INDEX IF NOT EXISTS ix_audit_ts ON audit(ts DESC);
 
+-- WHAT THE REVIEW BOT REJECTED. Final until the operator restores it (his rule 2027-01-01): see
+-- bot_final(). Kept by audit(), because the audit table has no index on target and 15M rows.
+CREATE TABLE IF NOT EXISTS bot_no (sid INTEGER PRIMARY KEY, ts REAL);
+
 -- Out-of-band proof that a person owns a plate. Unused until a real
 -- verification channel exists. See privacy.lookup_private_plate.
 CREATE TABLE IF NOT EXISTS claims (
@@ -467,6 +471,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
         have = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
         if col not in have:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+    if not conn.execute("SELECT 1 FROM bot_no LIMIT 1").fetchone():
+        # Once: everything the review bot had already rejected when bot_no arrived (2027-01-01).
+        # The bare `action` of a MAX(id) group is that row's own: the last word on each sighting.
+        conn.execute(
+            "INSERT OR IGNORE INTO bot_no (sid, ts) SELECT CAST(target AS INTEGER), ts FROM ("
+            "SELECT target, action, ts, MAX(id) FROM audit WHERE ts > ? AND action IN ('review:bot_reject',"
+            "'review:bot_reject_final','review:bot_release','review:restored') GROUP BY target) "
+            "WHERE action IN ('review:bot_reject','review:bot_reject_final')", (now() - 180 * 86400,))
     conn.commit()
 
 
@@ -992,6 +1004,25 @@ def audit(action: str, target: str = "", actor: str = "anon", ip: str = "") -> N
     conn = connect()
     conn.execute("INSERT INTO audit (ts, action, target, actor, ip) VALUES (?,?,?,?,?)",
                  (now(), action, target, actor, ip))
+    if action in ("review:bot_reject", "review:bot_reject_final"):
+        conn.execute("INSERT OR IGNORE INTO bot_no (sid, ts) VALUES (?,?)", (int(target), now()))
+    elif action in ("review:bot_release", "review:restored"):
+        conn.execute("DELETE FROM bot_no WHERE sid=?", (int(target),))
+    conn.commit()
+
+
+def bot_final(sid: int) -> bool:
+    """The review bot rejected this sighting and the operator has not taken that back.
+
+    His rule (2027-01-01): "bot rejected should be kept rejected unless i review them and reverse
+    them". promote_sighting refuses these, so no route and no other reviewer can publish one.
+    """
+    return connect().execute("SELECT 1 FROM bot_no WHERE sid=?", (int(sid),)).fetchone() is not None
+
+
+def set_bot_final(sid: int) -> None:
+    conn = connect()
+    conn.execute("INSERT OR IGNORE INTO bot_no (sid, ts) VALUES (?,?)", (int(sid), now()))
     conn.commit()
 
 
@@ -2349,6 +2380,11 @@ def promote_sighting(sighting_id: int, vclass: str = "police",
             f"refusing to publish vclass={vclass!r}: public_tiers is "
             f"{CONFIG.get('public_tiers')}, so this class is private. "
             f"Record the judgement instead (review_sighting).")
+
+    if bot_final(sighting_id):
+        row = sighting(sighting_id)
+        if row and row.get("tier") != "public":
+            raise PermissionError("the review bot rejected this sighting; only the operator can restore it")
 
     # `decided_by` defaults to 'human' because every caller that existed when
     # this was written was a human acting deliberately; an automated caller has

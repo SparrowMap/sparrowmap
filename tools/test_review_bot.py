@@ -187,10 +187,9 @@ try:
     q = review_api.queue(rev)
     ids = {i["id"] for i in q["items"]}
     check("box: the hidden card left the normal queue", a not in ids and b in ids and c_rep in ids, str(ids))
-    check("box: and is counted as hidden, not swallowed", q["hidden"] >= 1, str(q["hidden"]))
+    check("box: and is counted, not swallowed", q["bot_final"] >= 1 and db.bot_final(a), str(q))
     qr = review_api.queue(rev, rejected=True)
-    hit = [i for i in qr["items"] if i["id"] == a]
-    check("box: it is in the rejected pile WITH the bot's reason", bool(hit) and "tow truck" in hit[0]["bot"], str(hit))
+    check("box: nor is it in the rejected pile: no extra queue for the bot's rejections", a not in {i["id"] for i in qr["items"]})
     check("box: the crop is still there", (box_publish.REVIEW / f"{a}.jpg").exists())
     row = db.connect().execute("SELECT reviewed, decided_by, tier FROM sightings WHERE id=?", (a,)).fetchone()
     check("box: the sighting row is untouched", row[0] is None and row[1] is None, str(tuple(row)))
@@ -198,10 +197,11 @@ try:
     check("box: audited as review:bot_reject by bot", au == [("review:bot_reject", "bot")], str(au))
     check("box: and NOT as review:reject (that one trains as a human label)", ("review:reject", "bot") not in au)
 
-    # a person overrules the bot from the rejected pile: the ordinary verdict path
-    v = review_api.verdict({"label": "1", "nodes": None, "id": "t"}, a, "not")
-    check("a person can still rule on a hidden card", v.get("ok") is True, str(v))
-    check("  and then it is gone from the pile", a not in {i["id"] for i in review_api.queue(rev, rejected=True)["items"]})
+    # his rule 2027-01-01: the bot's rejection is final for everybody else
+    v = review_api.verdict({"label": "1", "nodes": None, "id": "t"}, a, "cop")
+    check("another reviewer cannot approve a card the bot rejected", not v["ok"] and "restores" in v["error"], str(v))
+    v = review_api.verdict({"label": "1", "nodes": None, "id": "t"}, a, "not")     # agreeing publishes nothing
+    check("  agreeing with the bot is fine, and it stays final", v["ok"] and db.bot_final(a), str(v))
 
     try:
         box_publish.bot_one({"id": b, "verdict": "cop"})
@@ -307,33 +307,46 @@ try:
     def ids_(r, **k): return {i["id"] for i in review_api.queue(r, limit=999, **k)["items"]}
     h = card(); ok_ = card()
     box_publish.bot_one({"id": h, "verdict": "not", "p": 0.03, "rule": "under10", "reason": "x"})
-    for n_ in (1, 2):                                      # a second tap must not get through either
-        r = node_label.apply(h, db.sighting(h), "police")
-        check(f"held: a driver's police over the bot's no does not publish (tap {n_})",
-              r["did"] == "sent_to_review" and not r["published"] and tier_(h) == "private", str(r))
-    check("held: only the operator sees it", h in ids_(wall_) and h not in ids_(pool_) and h not in ids_(pool_, rejected=True))
-    check("held: nobody else can answer it", not review_api.verdict(pool_, h, "cop")["ok"] and tier_(h) == "private")
-    check("held: a card the bot did not reject publishes as before",
+    def closed_(s_, what):
+        """No label, undo or approval from anybody gets this one onto the map, in any order."""
+        for lab, un in (("police", ""), ("civilian", ""), ("police", ""), ("gov", ""), ("", "retracted"),
+                        ("", "reclassified:police"), ("", "recorded_civilian"), ("police", "")):
+            r = node_label.apply(s_, db.sighting(s_), lab, undo=un)
+            check(f"final, {what}: a driver's '{lab or 'undo ' + un}' changes nothing",
+                  r.get("final") and not r["published"] and tier_(s_) == "private", str(r))
+        for who_ in (pool_, self_, wall_):
+            check(f"final, {what}: no approve over it", not review_api.verdict(who_, s_, "cop")["ok"] and tier_(s_) == "private")
+        try:
+            db.promote_sighting(s_, "police"); check(f"final, {what}: the database refuses it too", False)
+        except PermissionError:
+            check(f"final, {what}: the database refuses it too", tier_(s_) == "private")
+        check(f"final, {what}: in nobody's queue", not any(s_ in ids_(r_, rejected=x_) for r_ in (wall_, pool_) for x_ in (False, True)))
+    closed_(h, "in the pen")
+    check("final: a card the bot did not reject publishes as before",
           node_label.apply(ok_, db.sighting(ok_), "police")["did"] == "promoted" and tier_(ok_) == "public")
-    node_label.apply(h, db.sighting(h), "", undo="sent_to_review")
-    check("held: taking the label back puts the bot's hide back", h not in ids_(wall_) and h in ids_(wall_, rejected=True))
-    node_label.apply(h, db.sighting(h), "police")
-    (box_publish.REVIEW / f"{h}.jpg").write_bytes(BIG)
-    check("held: his approve publishes it", review_api.verdict(wall_, h, "cop")["ok"] and tier_(h) == "public")
-    g = card(); review_api.verdict(wall_, g, "not")         # a person's rejection: the card is gone
-    check("restore: refused to others", not review_api.restore(pool_, g, BIG)["ok"])
-    check("restore: nothing to look at, nothing asked", not review_api.restore(wall_, g, None)["ok"])
-    check("restore: back in his review, not on the map", review_api.restore(wall_, g, BIG)["ok"] and g in ids_(wall_)
-          and g not in ids_(pool_) and tier_(g) == "private" and not db.sighting(g)["reviewed"])
-    check("restore: the pen copy is pen size", max(Im_.open(box_publish.REVIEW / f"{g}.jpg").size) <= 200)
-    check("restore: one already on the map is left alone", not review_api.restore(wall_, h, BIG)["ok"] and tier_(h) == "public")
-    sw = card()                                            # hidden, then swept: only the row says so
+    sw = card()                                            # rejected, then swept out of the pen
     box_publish.bot_one({"id": sw, "verdict": "not"}); review_api._delete_pen(sw); db.review_sighting(sw, "retracted")
-    db.connect().execute("UPDATE sightings SET decided_by='bot' WHERE id=?", (sw,)); db.connect().commit()
-    r = node_label.apply(sw, db.sighting(sw), "police")
-    check("held: swept and no picture = not published, and says so", r["did"] is None and not r["published"] and tier_(sw) == "private")
-    check("held: swept but the phone sent its picture = his review",
-          node_label.apply(sw, db.sighting(sw), "police", photo=lambda: BIG)["did"] == "sent_to_review" and sw in ids_(wall_))
+    closed_(sw, "swept")
+    old_ = card(); box_publish.bot_one({"id": old_, "verdict": "not"})   # rejected before bot_no existed
+    db.connect().execute("DELETE FROM bot_no"); db.connect().commit(); db._migrate(db.connect())
+    check("final: earlier rejections are carried over", all(db.bot_final(x_) for x_ in (h, sw, old_)) and not db.bot_final(ok_))
+    # only he reverses it, from the Rejections page
+    (box_publish.REVIEW / f"{h}.jpg").write_bytes(BIG)
+    check("restore: refused to others", not review_api.restore(pool_, h, BIG)["ok"] and not review_api.restore(self_, h, BIG)["ok"] and db.bot_final(h))
+    check("restore: in his review, not on the map", review_api.restore(wall_, h, None)["ok"] and h in ids_(wall_)
+          and h not in ids_(pool_) and tier_(h) == "private" and not db.sighting(h)["reviewed"])
+    r = node_label.apply(h, db.sighting(h), "police")
+    check("restore: a driver still cannot publish it", r.get("final") and tier_(h) == "private" and h in ids_(wall_), str(r))
+    check("restore: nobody else can answer it", not review_api.verdict(pool_, h, "cop")["ok"] and tier_(h) == "private")
+    check("restore: his approve publishes it", review_api.verdict(wall_, h, "cop")["ok"] and tier_(h) == "public")
+    check("restore: one already on the map is left alone", not review_api.restore(wall_, h, BIG)["ok"] and tier_(h) == "public")
+    check("restore: nothing to look at, nothing asked", not review_api.restore(wall_, sw, None)["ok"] and db.bot_final(sw))
+    check("restore: a swept one comes back with its banked picture", review_api.restore(wall_, sw, BIG)["ok"] and sw in ids_(wall_))
+    check("restore: the pen copy is pen size", max(Im_.open(box_publish.REVIEW / f"{sw}.jpg").size) <= 200)
+    check("restore: he looks again and says no = closed again", review_api.verdict(wall_, sw, "not")["ok"] and db.bot_final(sw))
+    closed_(sw, "restored and refused")
+    g = card(); review_api.verdict(wall_, g, "not")         # a person's own rejection can be restored too
+    check("restore: a person's rejection too", review_api.restore(wall_, g, BIG)["ok"] and g in ids_(wall_) and g not in ids_(pool_))
     # ---------------------------------------------------------------- the switch, runner side
     import review_bot as runner            # tools/review_bot.py
     def row(bot, rule):
@@ -386,10 +399,10 @@ try:
     pen_["8"] = {"bot_released": True}
     got = [r["id"] for r in runner.wall_picks({"pen": pen_}, get)]
     check("wall: likely ones first, then unsure; none answered, hid, grouped or reported", got == [8, 1, 2], str(got))
-    hp = {"5": {"owner_only": "restored"}, "3": {"owner_only": "label"}, "1": {}}
+    hp = {"5": {"owner_only": "restored"}, "3": {"owner_only": "restored"}, "1": {}}
     got = [(r["id"], r.get("held"), r["sure"]) for r in runner.wall_picks({"pen": hp}, get)]
     check("wall: his own held cards come first, whatever was answered before",
-          sorted(got[:2]) == [(3, "label", False), (5, "restored", False)] and got[2][0] == 1, str(got))
+          sorted(got[:2]) == [(3, "restored", False), (5, "restored", False)] and got[2][0] == 1, str(got))
     got = [(r["id"], r["sure"]) for r in runner.wall_picks({"pen": pen_}, get, {"8": "CHASER", "1": ""})]
     check("wall: lettering that is not police is never a police pick", got == [(1, True), (8, False), (2, False)], str(got))
     pen_["1"] = {"bot": {"verdict": "not"}}
