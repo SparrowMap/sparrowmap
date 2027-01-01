@@ -32,7 +32,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 | one-off ops scripts | tools/ (169 files, each has a purpose line below) |
 <!-- END HAND -->
 
-## Files (340 code files; 0 without a purpose line)
+## Files (357 code files; 0 without a purpose line)
 
 
 ### ./
@@ -64,8 +64,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _looks_private_security 126, _squash 145, classify 151, patrol_score 471
 - **core.py** (312 lines): SparrowMap - shared paths, config and small helpers.
   load_config 224, save_config 234, now 247, is_operator_addr 251, haversine_m 288, bearing_deg 299, angle_diff 309
-- **db.py** (2459 lines): SparrowMap - storage.
-  _migrate 469, close_thread 546, insert_sighting 610, upsert_node 674, heartbeat 754, class NotTaggable 779, set_markings 819, pending_areas 868, heartbeat_many 933, restore_node 980, audit 1003, set_bot_final 1023, search_markings 1060, recent_sightings 1151, wal_mb 1209, track_for 1249, wants_fullres 1267, mark_fullres 1323, signal_token 1355, revoke_signal_token 1370, signal_matches 1417, nodes 1490, beat_window 1616, merge_window_row 1736, unreview_sighting 1797, add_report 1912, reports_for 1932, clear_snap 2000, add_review_token 2030, confirmed_calls 2049, add_feedback 2068, ack_feedback 2084, touch_review_token 2102, gov_heat 2117, active_driver_reports 2200, prune_driver_reports 2231, set_sighting_desc 2244, set_publish_span 2276, held_photos 2301, promote_sighting 2342
+- **db.py** (2479 lines): SparrowMap - storage.
+  _migrate 469, close_thread 546, insert_sighting 610, upsert_node 674, heartbeat 754, class NotTaggable 779, set_markings 819, pending_areas 868, heartbeat_many 933, node_removal 996, bot_final 1014, search_plate 1034, all_sightings 1134, approved_places 1193, wal_mb 1209, track_for 1249, wants_fullres 1267, police_since 1336, add_signal_token 1365, list_signal_tokens 1383, add_signal_obs 1399, _build_nodes 1489, node 1586, stats 1648, bump_detections 1799, add_report 1932, reports_for 1952, retracted_with_photo 2005, resolve_reports 2038, record_call 2061, call_for 2081, unseen_feedback 2095, review_token_by_hash 2115, gov_heat 2137, active_driver_reports 2220, prune_driver_reports 2251, set_sighting_desc 2264, set_publish_span 2296, held_photos 2321, promote_sighting 2362
 
 ### deploy/
 - **cameras-box-setup.sh** (102 lines): Provision the PUBLIC-CAMERA POLLER box from nothing. Ubuntu 24.04, run as root.
@@ -177,8 +177,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6385 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 76, _surveillance_cameras 90, _cameras_confirmed 115, _haversine_m 123, _radar_dots 164, _live_points 241, _tile_prune 278, class Feed 546, __init__ 549, unsubscribe 559, publish 564, _alias_map 825, _app_release 867, _download_url 900, _plate_from_node 953, _slim_node 998, _public_rows 1019, class Handler 1055, log_message 1064, _drain_body 1121, _too_busy 1163, _send 1285, _app_exe 1429, _tile 1459, _err 1560, _wall 1608, _file 1655, _is_local 1781, _gated 1844, _micro_key_for 1950, _route_label 2021, do_POST 2117, _do_GET_inner 2121, _beta_block 5624, _ov_reviewer 5655, _token_ok 5672, _sse 6191, _checkpointer 6249, _simulator 6276, main 6308
+- **hub.py** (6422 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 77, _surveillance_cameras 91, _cameras_confirmed 116, _radar_add 155, _radar_dots 165, _live_points 242, _snap_box 527, class Feed 547, __init__ 550, unsubscribe 560, rate_ok 761, _alias_map 829, _app_release 871, _app_version 936, _plate_from_node 957, _slim_node 1002, _wall_sightings 1042, class Handler 1059, log_message 1068, _drain_body 1125, _cache_control 1202, do_HEAD 1413, _app_exe 1435, _json 1559, _newscam 1579, _wall 1614, _body 1698, _is_local 1793, client_ip 1821, _micro_key_for 1962, _route_label 2033, do_GET 2049, _do_GET_inner 2133, _beta_block 5660, _board_decides 5684, _token_ok 5708, _sse 6227, _janitor 6260, _simulator 6313, main 6345
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
@@ -228,7 +228,7 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   About - SparrowMap 6
 - **aim.html** (502 lines): page: Aim your camera - SparrowMap
   Aim your camera - SparrowMap 6, say 203, mToLat 214, mToLon 215, draw 217, pointAt 243, wireShare 263, tell 270, boot 315, esc 363, openCamera 472
-- **app.html** (406 lines): Installable app (PWA): "Add to Home Screen" / "Install" turns this into a
+- **app.html** (409 lines): Installable app (PWA): "Add to Home Screen" / "Install" turns this into a
   SparrowMap 15
 - **app.js** (3231 lines): SparrowMap - the public map.
   label_for 40, fixMapSize 188, esc 247, serverNow 285, bucketed 299, windowCut 304, isPublic 348, pingStyle 355, filterShowsPublic 402, drawSighting 407, movingNow 458, ageTraffic 486, renderList 549, highlightSelected 666, openReport 710, snapTo 821, showBubble 861, openDetail 890, stayLabel 1062, chooseView 1163, goEverything 1305, camBoxKey 1343, loadPlaces 1463, drawSpans 1559, cameraIcon 1793, loadSurveillance 1848, loadRadar 1928, makeSensorLayer 1993, airPopup 2098, airIsPolice 2132, drawAircraft 2135, _wireAir 2167, drawSnapshot 2439, fetchJSON 2460, load 2496, applyConfiguredView 2547, loadStats 2594, refresh 2702, loadHeat 2790, toggleHeat 2833
@@ -253,8 +253,11 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   Contribute to SparrowMap 6
 - **copy.js** (104 lines): One-tap copy, because "select these 32 characters" is not a thing people do
 - **drive-nav.js** (508 lines): Turn-by-turn navigation for driving mode, on our own routing engine.
-- **drive.html** (2150 lines): page: SparrowMap - Driving mode
-  SparrowMap - Driving mode 6, nearBox 483, loadRadarOnly 501, viewBox 514, drawCameras 532, drawRadar 552, toggleHeat 564, compassPoint 655, drawHdg 686, haversine 727, ago 734, beep 739, diskDb 834, diskPut 849, diskHeld 865, reapFull 907, sendFullFor 950, askCop 979, sendLabel 994, drawMe 1030, liveIcon 1041, ageMin 1101, updateWarn 1135, stopWarnBeep 1169, warnTone 1177, loadVerified 1254, vote 1262, drawTrail 1305, closeSideMenu 1318, start 1344, letterbox 1502, dstable 1555, iou 1600, redactPlateBand 1704, drawDashOverlay 1731, calSample 1794, resetCal 1817, projectVehicle 1828, getDriveNode 2027, camStart 2078
+- **drive.html** (2168 lines): page: SparrowMap - Driving mode
+  SparrowMap - Driving mode 6, nearBox 488, loadRadarOnly 506, viewBox 519, drawCameras 537, drawRadar 557, screenAngle 627, compassPoint 660, drawHdg 691, haversine 734, ago 741, askTone 762, diskDb 841, diskPut 856, diskHeld 872, reapFull 914, next 963, askCop 986, sendLabel 1001, verifiedStyle 1041, liveIcon 1048, nearestAhead 1111, updateWarn 1142, agoTxt 1177, loadHeatCells 1211, loadVerified 1261, onFix 1276, drawTrail 1313, keepAwake 1347, start 1361, loadModel 1513, dstable 1573, iou 1618, redactPlateBand 1722, drawDashOverlay 1749, flashTile 1777, resetCal 1835, projectVehicle 1846, getDriveNode 2045, camStart 2096
+- **encounters.html** (17 lines): page: Police Encounters · SparrowMap
+  Police Encounters · SparrowMap 3
+- **encounters.js** (23 lines): /encounters: shared recordings, reports, and taking your own down.
 - **espcam.html** (215 lines): page: An ESP32-CAM with no network - SparrowMap
   An ESP32-CAM with no network - SparrowMap 6
 - **guide.html** (901 lines): page: How SparrowMap works
@@ -309,8 +312,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
 - **signin.html** (481 lines): page: SparrowMap - sign in
   SparrowMap - sign in 4, say 91, parse 102, looksLikeToken 129, signInReviewer 137, addReviewerFor 190, signIn 224, loadJsQR 349, decodeWithJsQR 362, useDecoded 394, fromImage 405
 - **sitenav.js** (832 lines): The bottom bar, defined ONCE and dropped on every page.
-- **sparrow-app.js** (1347 lines): SparrowMap, as one program.
-  APP_V 17, adoptKey 31, say 57, net 60, refreshChrome 65, listCameras 95, videoConstraints 113, camError 121, showKeyNow 222, showReviewBanner 274, showAimLink 371, lbl_label 386, ensureReviewToken 388, sendBeat 429, loadModel 491, iou 550, decode 558, drawOverlay 578, cropOf 600, redactPlateBand 643, fullTx 715, holdFull 729, fullGet 743, fullDel 750, fullRows 756, syncHeld 809, maybeUpdate 866, submit 878, checkAim 916, showAimNag 930, answerNow 989, reap 1007, loop 1016, platformBucket 1073, stage 1080, stop 1138, batteryWatch 1160, loadQR 1199, showRemoved 1248, nodeCall 1257
+- **sparrow-app.js** (1355 lines): SparrowMap, as one program.
+  APP_V 17, adoptKey 31, say 57, net 60, refreshChrome 65, listCameras 95, videoConstraints 113, camError 121, showKeyNow 222, showReviewBanner 274, showAimLink 371, lbl_label 386, ensureReviewToken 388, sendBeat 429, loadModel 491, iou 550, decode 558, drawOverlay 578, cropOf 600, redactPlateBand 643, fullTx 715, holdFull 729, fullGet 743, fullDel 750, fullRows 756, syncHeld 809, maybeUpdate 870, submit 882, checkAim 921, showAimNag 935, answerNow 994, reap 1012, loop 1021, platformBucket 1078, stage 1085, stop 1144, batteryWatch 1168, loadQR 1207, showRemoved 1256, nodeCall 1265
 - **sparrowsend-air.js** (104 lines): Sparrow Send - routing-tag derivation for the internet air relay.
 - **sparrowsend-lora.js** (57 lines): Sparrow Send - the LoRa wire format, shared so the internet app and the
 - **sparrowsend-pow.js** (139 lines): Sparrow Send - a hashcash-style proof-of-work stamped on every SEND.
@@ -319,8 +322,22 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   Report a camera - SparrowMap 6, refresh 95, say 98
 - **status.html** (232 lines): page: Status - SparrowMap
   Status - SparrowMap 6, fmtUptime 170, card 178, check 183
-- **sw.js** (233 lines): SparrowMap service worker.
-  appShell 227
+- **stop-check.html** (21 lines): page: Check a Stop Recorder packet
+  open 6
+- **stop-core.js** (264 lines): Stop Recorder core: keys, the sealed chain, the offline store, the uploader, the rolling speed log.
+- **stop-data.js** (214 lines): Stop Recorder: reading a sealed recording back. Loads and checks every piece, works out the timeline,
+- **stop-edit.js** (144 lines): Make a video to share from a sealed recording. Always a NEW file: the sealed original is never touched.
+- **stop-hide.js** (24 lines): Finds faces and vehicles to cover in a video made for sharing. Runs on the phone; nothing is sent.
+  load 6, put 7, nms 8, norm 9, faces 10, cars 17
+- **stop-rec.js** (216 lines): Stop Recorder: the recording screen. One call, StopRec.start(), from /drive or /stop.
+- **stop-watch.js** (83 lines): Stop Recorder for a FIXED camera (/app): keeps the last half hour of video on this device, and when the map
+- **stop-words.js** (62 lines): Speech to text for a saved stop, on the phone itself: the sound is never sent anywhere.
+  talk 12, MEL 19, voice 20, who 34
+- **stop.html** (61 lines): page: Stop Recorder · SparrowMap
+  Stop Recorder · SparrowMap 3
+- **stop.js** (110 lines): /stop: list of recordings, playback, transcript, court packet.
+- **sw.js** (236 lines): SparrowMap service worker.
+  appShell 229
 - **tor.html** (96 lines): page: SparrowMap over Tor
   SparrowMap over Tor 6, done 87
 - **transparency.html** (72 lines): page: Transparency - SparrowMap
@@ -367,6 +384,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _plate 85, _make_vehicle 91, class Sim 121, __init__ 124, build_town 133, spawn 143, _position 158, step 171, emit 202, report 263, run 269
 
 ### ./
+- **stops.py** (579 lines): Stop Recorder: sealed recordings of traffic stops, and the public Police Encounters page.
+  class Refused 59, __init__ 60, enabled 65, _db 69, _h 89, _same 93, _key 101, public_key 119, _sign 124, link_text 128, receipt_text 133, _check_sig 137, create 157, _event 178, may_write 186, add 192, close 237, listing 259, log 266, piece 275, _clean 285, post_new 289, _post 320, post_may_write 327, post_part 333, posts 371, post_file 379, post_state 390, post_remove 395, _drop 403, report 409, sweep 421, handle_get 442, handle_post 471, send_range 514, admin 555
 - **test_air_relay.py** (122 lines): Server-side contract for the tag-routed air relay (air_relay.py).
   ok 19, frame 33, solve_pow 37
 
@@ -467,6 +486,10 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 60
 - **deploy.py** (732 lines): The only way to put code on the box.
   say 73, _run 90, git 95, ssh 99, scp 106, _sha256 118, _release_manifest 127, release_app 149, deliver_by_bundle 184, _select 264, _ps 290, _came_up 317, sync_local 346, main 447
+- **encounter_watch.py** (325 lines): Stop Recorder for fixed cameras with their own video stream (RTSP, or a public camera's HLS).
+  say 39, sha 43, b32 47, call 51, class Seal 68, __init__ 71, _enc 89, add 94, mark 108, finish 111, send 117, class Cam 134, __init__ 135, record 144, stop 162, segments 170, prune 200, police 209, save 214, seal 234, load 252, run 264, main 307
+- **encounters_review.py** (28 lines): Police Encounters: what waits for the operator, from home.
+  main 16
 - **enrich_police.bat** (12 lines): Resumable party enrichment. Safe to re-run: the queue is parties_checked IS NULL.
 - **export_public.py** (225 lines): Export the whole public record as a checkable bundle anyone can host.
   sh 89, main 144
@@ -716,6 +739,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   check 71, call 77, main 97
 - **test_slowloris.py** (130 lines): A trickling client must not hold an admission permit indefinitely.
   main 34, trickle 57
+- **test_stops.py** (94 lines): Stop Recorder server test: real signatures, a scratch data folder, no network.
+  ok 20, refused 26, piece 34
 - **test_stream.py** (166 lines): Will this camera work with SparrowMap? Ask before installing anything.
   redact 61, probe 77, main 143
 - **test_wall.py** (68 lines): The city walls: a point lands in the right city, only approved sightings show, and a camera page never leaks more than the map.
@@ -724,6 +749,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   grab 38, main 48
 - **upgrade_published_photos.py** (171 lines): Replace the 200px photograph on a published sighting with the real one.
   creds 52, get 58, post 64, banked 80, main 99
+- **verify_stop.py** (68 lines): Check a Stop Recorder court packet without SparrowMap: python tools/verify_stop.py packet.zip
+  sha 18, check 22
 - **wall_cams.py** (311 lines): Build wall/wall_cams.json: which PUBLIC traffic camera belongs to which city and county, for the /wall pages.
   slug 59, km 64, class Near 68, __init__ 70, within 75, _post 83, better_names 91, clean 134, shapes 147, main 154, one 172, put 228, nearby 263
 - **zoom_check.py** (151 lines): Does this webcam's zoom add real detail, or just pixels? Run it in DAYLIGHT.
