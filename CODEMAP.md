@@ -174,8 +174,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _space 50, _get 61, _km 67, _photon 74, _nominatim 99, search 120
 - **help_api.py** (146 lines): Community labelling: the crowd's votes, kept away from everything that matters.
   _db 60, items 67, next_for 77, record 100, image 124, stats 134
-- **hub.py** (6370 lines): SparrowMap hub - HTTP API, live feed and the public map.
-  _police_stations 76, _surveillance_cameras 90, _cameras_confirmed 115, _haversine_m 123, _radar_dots 164, _live_points 241, _tile_prune 278, class Feed 546, __init__ 549, unsubscribe 559, publish 564, _alias_map 825, _app_release 867, _download_url 900, _plate_from_node 953, _slim_node 998, _public_rows 1019, class Handler 1055, log_message 1064, _drain_body 1121, _too_busy 1163, _send 1285, _app_exe 1429, _tile 1459, _err 1560, _wall 1608, _file 1655, _is_local 1781, _gated 1844, _micro_key_for 1950, _route_label 2021, do_POST 2117, _do_GET_inner 2121, _beta_block 5609, _ov_reviewer 5640, _token_ok 5657, _sse 6176, _checkpointer 6234, _simulator 6261, main 6293
+- **hub.py** (6390 lines): SparrowMap hub - HTTP API, live feed and the public map.
+  _police_stations 76, _surveillance_cameras 90, _cameras_confirmed 115, _haversine_m 123, _radar_dots 164, _live_points 241, _tile_prune 278, class Feed 546, __init__ 549, unsubscribe 559, publish 564, _alias_map 825, _app_release 867, _download_url 900, _plate_from_node 953, _slim_node 998, _public_rows 1019, class Handler 1055, log_message 1064, _drain_body 1121, _too_busy 1163, _send 1285, _app_exe 1429, _tile 1459, _err 1560, _wall 1608, _file 1655, _is_local 1781, _gated 1844, _micro_key_for 1950, _route_label 2021, do_POST 2117, _do_GET_inner 2121, _beta_block 5629, _ov_reviewer 5660, _token_ok 5677, _sse 6196, _checkpointer 6254, _simulator 6281, main 6313
 - **isolate.py** (208 lines): Cut the vehicle out of its surroundings, so a snapshot cannot locate the camera.
   _model 73, vehicle_mask 90, _overlaps 128, strip 140, self_test 193
 - **isolate_pil.py** (82 lines): The background strip, with no OpenCV. The fallback that keeps the box honest.
@@ -207,8 +207,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   _alpr 140, alpr_in_box 157, alpr_available 184, alpr_cameras_near 190, alpr_polygons 220, _ring_contains 237, _ring_perimeter_m 253, _post 265, available 273, _m_per_deg 283, _point_to_segment_m 287, hotspot_polygons 299, _decode_shape 340, _subsample 365, _min_dist_to_path_m 376, _box 397, _cameras_on_path 405, _hotcells_on_path 443, _cam_lists 471, _tag 480, _route_avoiding 495, _near_end 512, route 530, _len 580, _cams 586, _hots 589, _add 618, speed_limit 690
 - **node_key.py** (119 lines): The camera's own signing key, held on the camera and nowhere else.
   _key_path 43, _harden 48, load 58, create 76, load_or_create 88, public_for 92, sign 97
-- **node_label.py** (157 lines): What a camera operator's label does to the sighting on the map.
-  _publishes 38, apply 59, _undo 134
+- **node_label.py** (172 lines): What a camera operator's label does to the sighting on the map.
+  _publishes 39, apply 60, _undo 146
 - **nodes.py** (552 lines): SparrowMap - node identity and enrollment.
   new_keypair 34, canonical 51, sign_event 63, verify_event 68, jitter_position 83, _distance_m 109, class NodeAuthError 118, _clean_name 122, enroll 130, span_of 351, sighting_position 359, in_view 545
 - **operator_auth.py** (170 lines): Operator authentication, for when the hub stops being private.
@@ -250,8 +250,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   Contribute to SparrowMap 6
 - **copy.js** (104 lines): One-tap copy, because "select these 32 characters" is not a thing people do
 - **drive-nav.js** (508 lines): Turn-by-turn navigation for driving mode, on our own routing engine.
-- **drive.html** (2149 lines): page: SparrowMap - Driving mode
-  SparrowMap - Driving mode 6, nearBox 483, loadRadarOnly 501, viewBox 514, drawCameras 532, drawRadar 552, toggleHeat 564, compassPoint 655, drawHdg 686, haversine 727, ago 734, beep 739, diskDb 834, diskPut 849, diskHeld 865, reapFull 907, sendFullFor 950, askCop 979, sendLabel 994, drawMe 1029, liveIcon 1040, ageMin 1100, updateWarn 1134, stopWarnBeep 1168, warnTone 1176, loadVerified 1253, vote 1261, drawTrail 1304, closeSideMenu 1317, start 1343, letterbox 1501, dstable 1554, iou 1599, redactPlateBand 1703, drawDashOverlay 1730, calSample 1793, resetCal 1816, projectVehicle 1827, getDriveNode 2026, camStart 2077
+- **drive.html** (2150 lines): page: SparrowMap - Driving mode
+  SparrowMap - Driving mode 6, nearBox 483, loadRadarOnly 501, viewBox 514, drawCameras 532, drawRadar 552, toggleHeat 564, compassPoint 655, drawHdg 686, haversine 727, ago 734, beep 739, diskDb 834, diskPut 849, diskHeld 865, reapFull 907, sendFullFor 950, askCop 979, sendLabel 994, drawMe 1030, liveIcon 1041, ageMin 1101, updateWarn 1135, stopWarnBeep 1169, warnTone 1177, loadVerified 1254, vote 1262, drawTrail 1305, closeSideMenu 1318, start 1344, letterbox 1502, dstable 1555, iou 1600, redactPlateBand 1704, drawDashOverlay 1731, calSample 1794, resetCal 1817, projectVehicle 1828, getDriveNode 2027, camStart 2078
 - **espcam.html** (215 lines): page: An ESP32-CAM with no network - SparrowMap
   An ESP32-CAM with no network - SparrowMap 6
 - **guide.html** (901 lines): page: How SparrowMap works
@@ -332,10 +332,10 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   payload 51, send 64, main 79
 - **qr.py** (96 lines): QR codes for camera keys.
   png 43, _selftest 58
-- **review_api.py** (1270 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
-  _pen_meta 35, fullres_keep 45, fullres_bulk 80, _note_trim 116, trimmed 129, _score 142, head_rejected 151, bot_rejected 185, _group_root 196, _group_members 224, queue 281, crop_bytes 404, contributed 431, is_trusted 468, retracted 503, delete_retracted_photo 522, retracted_photo_bytes 546, park_reported 561, _flags 612, _flag_reason 619, hold_photo 633, may_fix 688, held_queue 701, held_photo_bytes 736, _drop_file 749, fix_photo 762, may_touch 846, _delete_pen 867, tighten 880, _publish 927, verdict 1070, is_operator 1154, _mine 1167, approved 1174, reverse 1196, feedback 1227, feedback_ack 1238, feedback_photo_bytes 1243, issue_token 1259, revoke_token 1265
-- **review_auth.py** (311 lines): Reviewer access: many trusted people, each with their own revocable token.
-  _hash 42, issue 47, revoke 57, has_own_token 61, ensure_own_token 69, listing 83, _presented 88, _node_for_key 104, identify 135, ensure_pool_token 213, reissue 251, login_value 297, cookie_header 305
+- **review_api.py** (1370 lines): The reviewer API: serve the pending pool, cast verdicts, manage tokens.
+  _pen_meta 35, fullres_keep 45, fullres_bulk 80, _note_trim 116, _score 142, head_rejected 151, bot_rejected 185, sees_held_for_owner 202, _write_meta 214, hold_for_owner 222, unhold 258, restore 274, _group_members 318, _settle_group 333, queue 375, crop_bytes 502, is_trusted 566, retracted 601, delete_retracted_photo 620, retracted_photo_bytes 644, _flags 710, _flag_reason 717, _flag_note 724, hold_photo 731, held_queue 799, held_photo_bytes 834, _drop_file 847, fix_photo 860, _delete_pen 967, tighten 980, _publish 1027, attach_confirmed_photo 1077, is_operator 1254, _mine 1267, approved 1274, reverse 1296, feedback_ack 1338, feedback_photo_bytes 1343, issue_token 1359, revoke_token 1365
+- **review_auth.py** (315 lines): Reviewer access: many trusted people, each with their own revocable token.
+  _hash 42, issue 47, revoke 57, has_own_token 61, ensure_own_token 69, listing 83, _presented 88, _node_for_key 104, identify 135, ensure_pool_token 217, reissue 255, login_value 301, cookie_header 309
 
 ### rf/
 - **phone_scan.py** (118 lines): SparrowMap RF phone scanner - single file, no install, for beta testers.
@@ -599,8 +599,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   twin_nodes 41, joined 53, main 67
 - **retract.py** (111 lines): Retract false public claims, and delete snapshots that were never crops.
   main 54
-- **review_bot.py** (728 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
-  mode 81, ssh 89, read_box 98, fetch_crops 124, fetch_full 139, note_files 175, acts_on 199, standing_send 204, auto_reject 226, auto_ruling 232, auto_note 237, auto_batches 250, auto_summary 265, undo_auto 272, send_box 299, wall_words 316, wall_picks 323, lead_waits 334, wall_ready 362, picture_px 373, score_full 386, write_wall 423, his_game_running 457, one_pass 465, daily_backup 616, copy 629, report 641, main 659
+- **review_bot.py** (736 lines): Run the review bot over the pen. SHADOW unless he has switched it on.
+  mode 81, ssh 89, read_box 98, fetch_crops 124, fetch_full 139, note_files 175, acts_on 199, standing_send 204, auto_reject 226, auto_ruling 232, auto_note 237, auto_batches 250, auto_summary 265, undo_auto 272, send_box 299, wall_words 316, wall_picks 323, lead_waits 334, wall_ready 370, picture_px 381, score_full 394, write_wall 431, his_game_running 465, one_pass 473, daily_backup 624, copy 637, report 649, main 667
 - **revoke_node.py** (152 lines): Revoke a camera whose key is in someone else's hands.
   sh 97, main 105
 - **road_fill.py** (250 lines): Resolve the road cells the box needs, here, and copy them to the box.
@@ -701,8 +701,8 @@ lines you need (names are listed with line numbers). Do not edit below the hand 
   main 37
 - **test_rekey.js** (101 lines): Auto-rekey verification: simulate the exact fork Matthew hits - one identity,
   ok 14, clone 15, seal 18, trial 25, establish 31, main 42
-- **test_review_bot.py** (429 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
-  check 47, unit 56, near 61, fresh 74, card 155, row 295, tar_ 355, ssh_ 363
+- **test_review_bot.py** (477 lines): The review bot: test the TRIGGERS and the REFUSALS, not that the code imports.
+  check 47, unit 56, near 61, fresh 74, card 155, key_ 300, tier_ 306, ids_ 307, row 339, tar_ 403, ssh_ 411
 - **test_rv_gate.py** (79 lines): The review gate's helpers must all exist.
   inline_script 39, main 46
 - **test_security_not_police.py** (101 lines): A marked PRIVATE SECURITY vehicle must never publish as police.
